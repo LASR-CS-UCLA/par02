@@ -5,7 +5,7 @@
 #include "mpi.h"
 #include "../code/sim.cc"
 
-#define MAX_ROUNDS 1
+#define MAX_ROUNDS 10
 #define METRIC_FOR_LOAD_BALANCING 2
 /* Metric for deciding what algorithm to use for load balancing
  * 1 -- Proximity Metric
@@ -239,32 +239,98 @@ int count(int *target,int num,int id)
 	return counter;
 }
 
-int not_increases(struct bounding_box *b,double x,double y,Sim **sarr,int n,int pos)
+int not_increases(double x,double y,Sim **sarr,int n)
 {
-	/*int i;
-	int maxx=0,maxy=0;
-	int tx,ty;
-	if(pos==1)
+	int i;
+	double maxx=0,maxy=0;
+	double assx=0,assy=0;
+	double minx=0,miny=0;
+	double asnx=0,asny=0;
+	struct bounding_box b;
+	
+	for(i=0;i<n;i++)
 	{
-		for(i=0;i<n;i++)
+		if(i==0)
 		{
-			if(sarr[i]->get_x() <= maxx)
-				maxx=sarr[i]->get_x();
-			if(sarr[i]->get_y() <= maxy)
-				maxy=sarr[i]->get_y();
+			minx=sarr[0]->get_x();
+			miny=sarr[0]->get_y();
+			asnx=miny;
+			asny=minx;
 		}
-		if(x < maxx && y < maxy)
-			return 0;
-		if(x >= maxx && y >= maxy)
-			return 1;
-		tx=x-maxx;
-		ty=y-maxy;
-		if(tx+ty < 0)
-			return 0;
-		else
-			return 1;
-	}*/
-	return 1;
+		if(sarr[i]->get_x() <= maxx)
+		{
+			maxx=sarr[i]->get_x();
+			assy=sarr[i]->get_y();
+		}
+		if(sarr[i]->get_y() <= maxy)
+		{
+			maxy=sarr[i]->get_y();
+			assx=sarr[i]->get_x();
+		}
+		if(sarr[i]->get_x() >= minx)
+		{
+			minx=sarr[i]->get_x();
+			asny=sarr[i]->get_y();
+		}
+		if(sarr[i]->get_y() <= miny)
+		{
+			miny=sarr[i]->get_y();
+			asnx=sarr[i]->get_x();
+		}
+	}
+	b.x1=minx;
+	b.y1=miny;
+	b.x2=maxx;
+	b.y2=maxy;
+	if(present(x,y,b)==1 || present(x,y,b)==2)
+		return 1;
+	else
+		return 0;
+}
+
+void recompute(struct bounding_box *b,Sim **sarr,int n)
+{
+	int i;
+	double maxx=0,maxy=0;
+	double assx=0,assy=0;
+	double minx=0,miny=0;
+	double asnx=0,asny=0;
+	
+	for(i=0;i<n;i++)
+	{
+		if(i==0)
+		{
+			minx=sarr[0]->get_x();
+			miny=sarr[0]->get_y();
+			asnx=miny;
+			asny=minx;
+		}
+		if(sarr[i]->get_x() <= maxx)
+		{
+			maxx=sarr[i]->get_x();
+			assy=sarr[i]->get_y();
+		}
+		if(sarr[i]->get_y() <= maxy)
+		{
+			maxy=sarr[i]->get_y();
+			assx=sarr[i]->get_x();
+		}
+		if(sarr[i]->get_x() >= minx)
+		{
+			minx=sarr[i]->get_x();
+			asny=sarr[i]->get_y();
+		}
+		if(sarr[i]->get_y() <= miny)
+		{
+			miny=sarr[i]->get_y();
+			asnx=sarr[i]->get_x();
+		}
+	}
+	b->x1=minx;
+	b->y1=miny;
+	b->x2=maxx;
+	b->y2=maxy;
+	return;
 }
 
 
@@ -556,7 +622,7 @@ int main(int argc, char *argv[])
 			for(j=0;j<i;j++)
 			{
 				target[j]=find_nearest_player(simarray[j]->get_x(),simarray[j]->get_y(),my_rank,positionx,positiony,p);
-				printf("%d : Target for sim %d is %d\n",my_rank,j,target[j]);
+				//printf("%d : Target for sim %d is %d\n",my_rank,j,target[j]);
 			}
 			
 			for(j=0;j<p;j++)
@@ -568,7 +634,7 @@ int main(int argc, char *argv[])
 				else
 					nsim=count(target,i,j);
 				MPI_Isend(&nsim,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
-				printf("%d : Sent to %d\n",my_rank,j);
+				//printf("%d : Sent to %d\n",my_rank,j);
 			}
 			MPI_Barrier(MPI_COMM_WORLD);
 			for(j=0;j<p;j++)
@@ -576,7 +642,7 @@ int main(int argc, char *argv[])
 				if(j==my_rank)
 					continue;
 				MPI_Irecv(&query[j],1,MPI_INT,j,tag,MPI_COMM_WORLD,&rep[j]);
-				printf("%d : Receiving from %d\n",my_rank,j);
+				//printf("%d : Receiving from %d\n",my_rank,j);
 			}
 
 			MPI_Barrier(MPI_COMM_WORLD);
@@ -605,14 +671,14 @@ int main(int argc, char *argv[])
 						mask[j]=-1;
 						if(j==my_rank)
 							continue;
-						printf("%d : Query = %d\n",my_rank,query[j]);
+						//printf("%d : Query = %d\n",my_rank,query[j]);
 						if(query[j]==0)
 							continue;
 						if(temp_scount >= capacity_limit)
 						{
 							val=-1;
 							MPI_Isend(&val,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
-							printf("%d : Sending to %d : %d\n",my_rank,j,val);
+							//printf("%d : Sending to %d : %d\n",my_rank,j,val);
 						}
 						else
 						{
@@ -620,14 +686,14 @@ int main(int argc, char *argv[])
 							{
 								tnum=capacity_limit-temp_scount;
 								MPI_Isend(&tnum,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
-								printf("%d : Sending to %d : %d\n",my_rank,j,tnum);
+								//printf("%d : Sending to %d : %d\n",my_rank,j,tnum);
 								temp_scount=capacity_limit;
 								mask[j]=tnum;
 							}
 							else
 							{
 								MPI_Isend(&query[j],1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
-								printf("%d : Sending to %d : %d\n",my_rank,j,query[j]);
+								//printf("%d : Sending to %d : %d\n",my_rank,j,query[j]);
 								temp_scount+=query[j];
 								mask[j]=query[j];
 							}
@@ -716,7 +782,7 @@ int main(int argc, char *argv[])
 								mysim_sent.colorB=simarray[j]->get_colorB();
 								
 								MPI_Isend(&mysim_sent,1,new_sim_type,target[j],tag,MPI_COMM_WORLD,&req[j]);
-								printf("%d : Sending sim number %d to %d\n",my_rank,j,target[j]);
+								//printf("%d : Sending sim number %d to %d\n",my_rank,j,target[j]);
 								count[target[j]]++;
 								simarray[j]=NULL;
 								sim_count--;
@@ -772,7 +838,7 @@ int main(int argc, char *argv[])
 				}
 			}
 		
-			printf("%d : Received sims = %d\n",my_rank,rscount);
+			//printf("%d : Received sims = %d\n",my_rank,rscount);
 			/*while(1)
 			{
 				for(j=0;j<rscount;j++)
@@ -963,7 +1029,7 @@ int main(int argc, char *argv[])
 						position=3;
 					if(present(mybox.x2,mybox.y2,bregions[i]))
 						position=4;
-					if(not_increases(&temp_box,recv_buf[j],recv_buf[j+1],simarray,sim_count,position))
+					if(not_increases(recv_buf[j],recv_buf[j+1],simarray,sim_count))
 						accept_list[accept_count[i]++]=j/2;
 				}
 				if(accept_count[i]==0)
@@ -978,7 +1044,6 @@ int main(int argc, char *argv[])
 			else
 				mask[i]=-1;
 		}
-		printf("%d : Accept count = %d\n",my_rank,accept_count);	
 		MPI_Barrier(MPI_COMM_WORLD);
 	
 		k=sim_count;
@@ -990,7 +1055,6 @@ int main(int argc, char *argv[])
 				continue;
 			MPI_Recv(recv_acc,1000,MPI_INT,i,tag+50,MPI_COMM_WORLD,&status[i]);
 			MPI_Get_count(&status[i],MPI_INT,&count);
-			printf("%d got %d from %d\n",my_rank,count,i);
 			tcount=0;
 			other_count=0;
 					
@@ -1133,6 +1197,7 @@ int main(int argc, char *argv[])
 		free(sim_mask);
 		free(recv_acc);
 	  
+		recompute(&mybox,simarray,sim_count);
 	  }
 
 	}
