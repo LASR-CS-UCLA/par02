@@ -1,9 +1,9 @@
 NP = 3
 
-CFLAGS = -I/usr/include/SDL
+CFLAGS = -I/usr/include/SDL -lpthread /usr/local/lib/libkyra.a -lSDL
 
-all: player.c
-	mpiCC ${CFLAGS} player.c
+all: player.cc
+	mpiCC player.cc ${CFLAGS}
 
 run: a.out
 	mpirun -c ${NP} a.out

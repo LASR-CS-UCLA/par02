@@ -234,7 +234,7 @@ int count(int *target,int num,int id)
 	return counter;
 }
 
-int not_increases(struct bounding_box *b,double x,double y,Sim *sarr,int n,int pos)
+int not_increases(struct bounding_box *b,double x,double y,Sim **sarr,int n,int pos)
 {
 	int i;
 	int maxx=0,maxy=0;
@@ -753,6 +753,7 @@ main(int argc, char *argv[])
 		int *sim_mask;
 		int *recv_acc;
 		int ncount;
+		int count;
 		double oldx = position_x;
 		double oldy = position_y;
 		double *recv_buf;
