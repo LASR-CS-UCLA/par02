@@ -30,6 +30,7 @@ class Sim
     KrSprite*    get_shadow() const;
 
     bool         is_it() const;
+    void         set_it(bool new_it);
 
     double       distance(Sim* neighbor);
 
@@ -61,6 +62,8 @@ class Sim
     double       pos_x, temp_pos_x;
     double       pos_y, temp_pos_y; 
     double       head_theta, temp_head_theta;
+
+    int          waver, waver_flag;
 
     double       vel_s;
 

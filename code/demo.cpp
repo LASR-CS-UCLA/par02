@@ -253,6 +253,8 @@ int main( int argc, char *argv[] )
   Sim** sims;
   sims = new Sim*[numsims];
 
+  int v_x, v_y;
+
   KrBoxResource* boxRes;
   boxRes = new KrBoxResource( "", BOUNDING_BOX, BOUNDING_BOX, &gray, 1, 0);
   engine->Vault()->AddResource(boxRes);
@@ -347,16 +349,43 @@ int main( int argc, char *argv[] )
 			  player.forwardSpeed, it_flag,
 			  0, 0, 0, particleRes, engine, false);
 
+	    v_x = player.forwardSpeed * cos(player.angle);
+	    v_y = player.forwardSpeed * sin(player.angle);
+
 	    // checking for neighbors
 	    if(a_key)
 	    for(int j=0; j<numsims; j++) {
 	      if (playerSim.distance(sims[j])<SIGHT_RADIUS) {
 		  sims[j]->add_neighbor(&playerSim);
-		  if(playerSim.distance(sims[j])<=SPRITE_WIDTH)
-		    if(it_flag)
-		      change_it_flag = true;
-		    else if (sims[j]->is_it())
-		      change_it_flag = true;
+
+		  if( (playerSim.distance(sims[j]) <= (SPRITE_WIDTH/2)) 
+		      && (player.forwardSpeed > (MAX_VEL/4)))
+		    {
+		      if (acos((sims[j]->get_vel_s()*
+				cos(sims[j]->get_head_theta())*
+				v_x 
+				+sims[j]->get_vel_s()*
+				sin(sims[j]->get_head_theta())*
+				v_y)
+			       /(sqrt(sims[j]->get_vel_s()*
+				      cos(sims[j]->get_head_theta())*
+				      sims[j]->get_vel_s()*
+				      cos(sims[j]->get_head_theta())
+				      +sims[j]->get_vel_s()*
+				      sin(sims[j]->get_head_theta())*
+				      sims[j]->get_vel_s()*
+				      sin(sims[j]->get_head_theta()))
+				 *sqrt(v_x*v_x+v_y*v_y))) > (M_PI/8)) {
+			player.forwardSpeed *= SPRITE_WIDTH/
+			  (2*SPRITE_WIDTH-playerSim.distance(sims[j]));
+			player.angle = sims[j]->get_head_theta();
+			
+			player.x += MAX_VEL * cos(player.angle);
+			player.y += MAX_VEL * sin(player.angle);
+		      }
+		      else
+			player.angle *= 2;
+		    }
 	      }
 	      for(int k=(numsims-1); k>j; k--)
 		if (sims[k]->distance(sims[j])<SIGHT_RADIUS) {
@@ -365,7 +394,7 @@ int main( int argc, char *argv[] )
 		}
 	      
 	    }
-		  
+		
 	    if(coast) {
 	      player.forwardSpeed -= ACCELERATION/3;
 	      if (player.forwardSpeed<0) {
@@ -373,14 +402,13 @@ int main( int argc, char *argv[] )
 		coast = false;
 	      }
 	    } else if(speedup) {
-	      player.forwardSpeed += ACCELERATION;
-	      if (player.forwardSpeed > MAX_VEL) {
+	      if(player.forwardSpeed < MAX_VEL)
+		player.forwardSpeed += ACCELERATION;
+	      if (player.forwardSpeed > MAX_VEL) 
 		player.forwardSpeed = MAX_VEL;
-		speedup = false;
-	      }
 	    } else if(slowdown) {
 	      player.forwardSpeed -= ACCELERATION;
-	      if (player.forwardSpeed < 0) {
+	      if (player.forwardSpeed <= 0) {
 		player.forwardSpeed = 0;
 		slowdown = false;
 	      }
@@ -398,6 +426,25 @@ int main( int argc, char *argv[] )
 	    player.yShadowAdj = sin(player.angle) * SHADOW_DISTANCE;
 	    player.x = player.x + player.xAdj;
 	    player.y = player.y + player.yAdj;
+
+	    if (player.x < 0) {
+	      player.x = abs(player.x);
+	      player.angle = -(player.angle+M_PI);
+	    }
+	    else if (player.x > SCREEN_SIZE_X ) {
+	      player.x = SCREEN_SIZE_X*2 - player.x;
+	      player.angle = -(player.angle+M_PI);
+	    }
+	    if (player.y < 0) {
+	      player.y = abs(player.y);
+	      player.angle = -(player.angle);
+	    }
+	    else if (player.y > SCREEN_SIZE_Y ) {
+	      player.y = SCREEN_SIZE_Y*2 - player.y;
+	      player.angle = -player.angle;
+	    }
+
+	    /*
 	    if (player.x < 0)
 	      player.x = 0;
 	    if (player.y < 0)
@@ -406,6 +453,8 @@ int main( int argc, char *argv[] )
 	      player.x = SCREEN_SIZE_X;
 	    if (player.y > SCREEN_SIZE_Y)
 	      player.y = SCREEN_SIZE_Y;
+	    */
+	      
 	    player.particle->SetPos( (int) player.x, (int) player.y);
 	    player.shadow->SetPos( (int) (player.x - player.xShadowAdj),
 				   (int) (player.y - player.yShadowAdj));
@@ -457,8 +506,9 @@ int main( int argc, char *argv[] )
 		sims[j]->finalize_update();
 	      }
 
-	    if (change_it_flag)
-	      player.it_flag = (it_flag = !it_flag);
+	    playerSim.finalize_update();
+	    player.it_flag = playerSim.is_it();
+	    it_flag = player.it_flag;
 
 	    engine->Draw();
 	  }

@@ -65,13 +65,41 @@ bool Sim::is_it() const
     return it_flag;
   }
 
+void Sim::set_it(bool new_it)
+  {
+    if (new_it) {
+      vel_s = -ACCELERATION;
+      if(draws) {
+	particle->SetColor( white );
+	particle->SetScale( 1.25, 1.25, 0 );    
+      }
+    } else {
+      if(draws) {
+	KrColorTransform color;
+
+	color.SetRed( colorR , 0 );
+	color.SetGreen( colorG, 0 );
+	color.SetBlue( colorB, 0 );
+	particle->SetScale( 1, 1, 0 );
+	particle->SetColor( color );
+      }
+
+      it_flag = new_it;
+
+    }
+
+
+    temp_it_flag = new_it;
+  }
+
 Sim::Sim(double pos_x_,
 	 double pos_y_,
 	 KrSpriteResource* particleRes,
 	 KrEngine* engine_) 
   : engine(engine_),
     vel_s(0.0),
-    it_flag(false)
+    it_flag(false),
+    temp_it_flag(false)
   {  
     GlRandom random;
     
@@ -110,7 +138,8 @@ Sim::Sim(double pos_x_,
     shadowXForm.SetBlue( 0, 0 );
 
     shadow->SetColor( shadowXForm );
-
+    waver = 0;
+    waver_flag = 0;
   }
 
 Sim::Sim(double pos_x_, 
@@ -131,6 +160,7 @@ Sim::Sim(double pos_x_,
     head_theta(head_theta_),
     vel_s(vel_s_),
     it_flag(it_flag_),
+    temp_it_flag(it_flag_),
     colorR(colorR_),
     colorG(colorG_),
     colorB(colorB_)
@@ -166,6 +196,14 @@ Sim::Sim(double pos_x_,
       
       shadow->SetColor( shadowXForm );
     }
+    else {
+      temp_pos_x = pos_x;
+      temp_pos_y = pos_y;
+      temp_head_theta = head_theta;
+      temp_it_flag = it_flag;
+    }
+    waver = 0;
+    waver_flag = 0;
   }
 
 Sim::Sim(const Sim* sim_, 
@@ -178,6 +216,7 @@ Sim::Sim(const Sim* sim_,
     head_theta(sim_->head_theta),
     vel_s(sim_->vel_s),
     it_flag(sim_->it_flag),
+    temp_it_flag(sim_->it_flag),
     colorR(sim_->colorR),
     colorG(sim_->colorG),
     colorB(sim_->colorB)
@@ -213,6 +252,8 @@ Sim::Sim(const Sim* sim_,
 
       shadow->SetColor( shadowXForm );
     }
+    waver = 0;
+    waver_flag = 0;
   }
 
 Sim::~Sim()
@@ -253,6 +294,8 @@ void Sim::update()
     bool rand_move = false;
     bool neighsims = true;
 
+    int new_waver_flag;
+
     temp_pos_x = pos_x;
     temp_pos_y = pos_y;
     temp_head_theta = head_theta;
@@ -262,7 +305,7 @@ void Sim::update()
       {
 	//	cout << "neighbors empty " << endl;
 	//	if (rand() <= (RAND_MAX/4))
-	  rand_move = true;
+	rand_move = true;
 	neighsims = false;
 	tempaffect = 0;
       }
@@ -271,10 +314,22 @@ void Sim::update()
       {	tempsim = neighbor_sims->pop_front();
 
       tempdist = distance(tempsim);
-      
+      tempx = tempsim->pos_x - pos_x;
+      tempy = tempsim->pos_y - pos_y;
+
+      if(((int)tempy) != 0)
+	temptheta = acos(tempx/(sqrt(tempx*tempx + tempy*tempy)))+
+	  ((((int)tempy/abs((int)tempy))==-1)?M_PI:0)+ATTRACTION;
+      else if((((int)tempx)!=0)&&(((int)tempx/abs((int)tempx))>0))
+	temptheta = ATTRACTION;
+      else
+	temptheta = M_PI+ATTRACTION;
+      //      cout << "temptheta = " << temptheta 
+      //	   << " & rel_dis = " << tempdist << endl;
+
       //      cout << "distance = " << tempdist << endl << endl;
       //      cout << this << " neighbors 1" << neighbor_sims->getcount() << endl;
-      if( (tempdist <= (SPRITE_WIDTH/2)) && (vel_s > (MAX_VEL/4)) )
+      if( (tempdist <= (SPRITE_WIDTH/2)) && (vel_s > (MAX_VEL/4)))
 	{
 	  if (acos((tempsim->vel_s*cos(tempsim->head_theta)*v_x + 
 		    tempsim->vel_s*sin(tempsim->head_theta)*v_y)
@@ -292,25 +347,32 @@ void Sim::update()
 	  else
 	    temp_head_theta *= 2;
 
-	  if (it_flag){
-	    KrColorTransform color;
-	    color.SetRed( colorR , 0 );
-	    color.SetGreen( colorG, 0 );
-	    color.SetBlue( colorB, 0 );
-	    particle->SetScale( 1, 1, 0 );
-	    particle->SetColor( color );
-	    temp_it_flag = false;
+	  if ((tempsim->it_flag) && (!it_flag)){
+	    set_it(true);
+	    tempsim->set_it(false);
+	  } else if (it_flag && (!tempsim->it_flag)){
+	    set_it(false);
+	    tempsim->set_it(true);
 	  }
-	  else if (tempsim->is_it())
-	    {
-	      temp_it_flag = true;
-	      vel_s = 0;
-	      particle->SetColor( white );
-	      particle->SetScale( 1.25, 1.25, 0 );
-	    }
 	}
       
-	tempaffect = pos_x-tempsim->pos_x;
+      //      cout << "(" <<(int) pos_x << ", " <<(int) pos_y << ") + (";
+
+      if((((int)tempx) != 0)&&(abs((int)tempdist)<(SIGHT_RADIUS-1)))
+	affect_x += ATTRACT_MAGNITUDE*cos(temptheta+2*M_PI)*
+	  log10(SIGHT_RADIUS-abs((int)tempdist))/log10(SIGHT_RADIUS);
+
+      //      cout << (int) affect_x << ", ";
+
+      if((((int)tempy) != 0)&&(abs((int)tempdist)<(SIGHT_RADIUS-1)))
+	affect_y += ATTRACT_MAGNITUDE*sin(temptheta+2*M_PI)*
+	  log10(SIGHT_RADIUS-abs((int)tempdist))/log10(SIGHT_RADIUS);
+
+      //      cout << (int) affect_y << ") to (" << tempsim->pos_x << ", "
+      //	   << tempsim->pos_y << ")" << endl;
+
+      /*
+	tempaffect = pos_x-tempdist*tempsim->pos_x;
 	if ((abs((int)tempaffect) > 0) && (abs((int)tempaffect)<(SIGHT_RADIUS-1)))
 	  affect_x += (ATTRACTION*log10(SIGHT_RADIUS-abs((int) tempaffect))/
 		       log10((int)SIGHT_RADIUS))*
@@ -322,18 +384,20 @@ void Sim::update()
 	  affect_y += (-1*ATTRACTION*log10(SIGHT_RADIUS-abs((int) tempaffect))/
 		       log10((int) SIGHT_RADIUS))*
 	    ((int) tempaffect/abs((int)tempaffect));
+      
 	}
+      */
       }
-    
+
     if (neighsims)
       {
 	// overloading tempx to mean the new desired x heading
 	
-	affect_x += (rand() % 40 - 20);
+	//	affect_x += (rand() % 2 - 1);
 
 	// ditto tempy
 	
-	affect_y += (rand() % 40 - 20);
+	//	affect_y += (rand() % 2 - 1);
 	
 	if (!((v_x == 0 && v_y == 0) || (affect_x == 0 && affect_y == 0)))
 	temptheta = acos((affect_x*v_x + affect_y*v_y)
@@ -342,42 +406,69 @@ void Sim::update()
 	else
 	  temptheta = 0;
 
-	if (abs(affect_x) < 20)
-	  vel_s -= ACCELERATION / 3 * cos(temp_head_theta);
-	if (abs(affect_y) < 20)
-	  vel_s -= ACCELERATION / 3 * sin(temp_head_theta);
+	if (abs(affect_x) > (4*ATTRACT_MAGNITUDE/5))
+	  vel_s -= ACCELERATION / 2 * cos(temp_head_theta);
+	if (abs(affect_y) > (4*ATTRACT_MAGNITUDE/5))
+	  vel_s -= ACCELERATION / 2 * sin(temp_head_theta);
 
       }
-	
+
     if (rand_move)
       {
 	affect_x = (rand() % 60 - 30);
 	affect_y = (rand() % 60 - 30);
-
+	
 	if (!((v_x == 0 && v_y == 0) || (affect_x == 0 && affect_y == 0)))
-	temptheta = acos((affect_x*v_x + affect_y*v_y)
-			 /(sqrt(v_x*v_x+v_y*v_y)
-			   *sqrt(affect_x*affect_x+affect_y*affect_y)));
+	  temptheta = acos((affect_x*v_x + affect_y*v_y)
+			   /(sqrt(v_x*v_x+v_y*v_y)
+			     *sqrt(affect_x*affect_x+affect_y*affect_y)));
 	else
 	  temptheta = 0;
       }
-      
+
+    if ((vel_s < MAX_VEL)&&(temptheta < (3*M_PI/4)))
+      vel_s += ACCELERATION;
+    else
+      vel_s -= ACCELERATION;
+    
+    if (vel_s > MAX_VEL)
+      vel_s -= ACCELERATION/3;     
+ 
+
+    //    cout << "temptheta = " << (int)((temptheta / M_PI) * 180) 
+    //	 << "& y' = " << affect_x*v_y+affect_y*v_x << endl;
+
     if (temptheta > 0.2)
       temptheta = 0.2;
 
-    if ((affect_x*v_y+affect_y*v_x) > 0)
+    new_waver_flag = (affect_x*v_y+affect_y*v_x>=0)?1:-1;
+
+    if(new_waver_flag != waver_flag)
+      waver++;
+    else
+      waver = 0;
+
+    if (waver == 4) {
+      new_waver_flag = waver_flag;
+      waver = 0;
+    }
+
+    waver_flag = new_waver_flag;
+
+    if (new_waver_flag >= 0)
       temp_head_theta += temptheta;
     else
       temp_head_theta -= temptheta;
-
+    
     if (vel_s < MAX_VEL)
       vel_s += ACCELERATION;
-    else if (vel_s > MAX_VEL)
+    
+    if (vel_s > MAX_VEL)
       vel_s -= ACCELERATION/3;
-
+    
     temp_pos_x += vel_s * cos(temp_head_theta);
     temp_pos_y += vel_s * sin(temp_head_theta);
-
+    
     return;
 
   }
@@ -387,7 +478,7 @@ void Sim::finalize_update() {
   pos_y = temp_pos_y;
   head_theta = temp_head_theta;
   it_flag = temp_it_flag;
-  
+
   if (pos_x < 0) {
     pos_x = abs(pos_x);
     head_theta = -(head_theta+M_PI);
@@ -404,10 +495,12 @@ void Sim::finalize_update() {
     pos_y = SCREEN_SIZE_Y*2 - pos_y;
     head_theta = -head_theta;
   }
-  
-  particle->SetPos( (int) pos_x, (int) pos_y );
-  shadow->SetPos( (int) (pos_x - (SHADOW_DISTANCE * cos(head_theta))),
-  		  (int) (pos_y - (SHADOW_DISTANCE * sin(head_theta))) );
+
+  if(draws) {
+    particle->SetPos( (int) pos_x, (int) pos_y );
+    shadow->SetPos( (int) (pos_x - (SHADOW_DISTANCE * cos(head_theta))),
+		    (int) (pos_y - (SHADOW_DISTANCE * sin(head_theta))) );
+  }
   return;
 }
 
@@ -434,24 +527,6 @@ SimLink::SimLink(void) {
    simcount++;
  }
 
-/*cout << "i'm dying ";
-   
-   if (!sim) {
-     cout << "here1" << endl;
-     sim=sim_; 
-   }
-   else { if (!next) {
-     cout << "here2" << endl;
-     next = new SimLink();
-   }
-   next->push_back(sim_);
-   cout << "here3" << endl;
-   }
-
-   simcount++;
-
- }
-*/
 
  Sim* SimLink::front(void) {
 
