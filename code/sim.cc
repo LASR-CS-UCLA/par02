@@ -171,7 +171,7 @@ Sim::Sim(double pos_x_,
     colorG(colorG_),
     colorB(colorB_)
   {
-    draws = draw;
+	draws = draw;
     KrColorTransform colorXForm, shadowXForm;
 
     neighbor_sims = new SimLink();
@@ -439,12 +439,12 @@ void Sim::update()
 	  int tempt = ((int)(tempx*v_y + tempy*v_x))/
 	    abs((int)(tempx*v_y + tempy*v_x));
 	  
-	  tempt = head_theta;
-	  tempt += ((tempt == 1)?temptheta:-temptheta);
+	  tempt = (int)head_theta;
+	  tempt += ((tempt == 1)?(int)temptheta:-(int)temptheta);
 	  if (tempt > 2*M_PI)
-	    tempt -= 2*M_PI;
+	    tempt = tempt - (int)(2*M_PI);
 	  else if (tempt < 0)
-	    tempt += 2*M_PI;
+	    tempt = tempt + (int)(2*M_PI);
 	  
 	  if (tempdist < chasedist)
 	    if ((tempt < M_PI/8) || (tempt > (15*M_PI/8))) {
@@ -620,7 +620,7 @@ void Sim::finalize_update() {
   it_flag = temp_it_flag;
 
   if (pos_x < 0) {
-    pos_x = abs(pos_x);
+    pos_x = fabs(pos_x);
     head_theta = -(head_theta+M_PI);
   }
   else if (pos_x > SCREEN_SIZE_X ) {
@@ -628,7 +628,7 @@ void Sim::finalize_update() {
     head_theta = -(head_theta+M_PI);
     }
   if (pos_y < 0) {
-    pos_y = abs(pos_y);
+    pos_y = fabs(pos_y);
     head_theta = -head_theta;
   }
   else if (pos_y > SCREEN_SIZE_Y ) {
