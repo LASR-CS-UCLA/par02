@@ -263,7 +263,9 @@ void Sim::update()
     while(!(neighbor_sims->isEmpty()))
       {	tempsim = neighbor_sims->front();
 
-	if( distance(tempsim) <= (SPRITE_WIDTH/2+WIDTH_BUFFER))
+      tempdist = distance(tempsim);
+
+	if( tempdist <= (SPRITE_WIDTH/2+WIDTH_BUFFER))
 	    {
 	      vel_s *= (SPRITE_WIDTH/2.0+WIDTH_BUFFER - tempdist)
 		/(SPRITE_WIDTH/2.0+WIDTH_BUFFER);
@@ -282,10 +284,9 @@ void Sim::update()
 	if (tempaffect != 0)
 	affect_x += ATTRACTION*(SIGHT_RADIUS-abs((int) tempaffect))
 	  /SIGHT_RADIUS*(((int)tempaffect)/abs((int)tempaffect));
-	cout << "
 
 	tempaffect = pos_y-tempsim->pos_y;
-	cout << " y="<<tempaffect << endl;
+
 	if (tempaffect != 0)
         affect_y += ATTRACTION*(SIGHT_RADIUS-abs((int) tempaffect))
 	  /SIGHT_RADIUS*(((int)tempaffect)/abs((int)tempaffect));
@@ -297,11 +298,14 @@ void Sim::update()
       {
 	// overloading tempx to mean the new desired x heading
 	
-	tempx = pos_x + affect_x + 0.5;
+	tempx = pos_x + affect_x;
+
+	cout << "tempx=" << tempx;
 	
 	// ditto tempy
 	
-	tempy = pos_y + affect_y + 0.5;
+	tempy = pos_y + affect_y;
+	cout << " tempy=" << tempy;
 	
 	if (!(v_x == 0 && v_y == 0 && affect_x == 0 && affect_y == 0))
 	temptheta = acos((affect_x*v_x + affect_y*v_y)
@@ -309,6 +313,8 @@ void Sim::update()
 			   *sqrt(affect_x*affect_x+affect_y*affect_y)));
 	else
 	  temptheta = 0;
+
+	cout << " temptheta=" << temptheta << endl;
       }
 	
     if (rand_move)
@@ -363,6 +369,8 @@ void Sim::update()
    }
    next->push_back(sim_);
    }
+
+   simcount++;
  }
 
  Sim* SimLink::front(void) {
@@ -374,6 +382,8 @@ void Sim::update()
  Sim* SimLink::pop_front(void) {
 
    if (!isEmpty()) {
+
+     simcount--;
 
      Sim* tempsim;  
      tempsim = sim; 
