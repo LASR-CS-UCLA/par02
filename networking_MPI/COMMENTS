@@ -1,0 +1,37 @@
+
+/*  Function of each player is to calculate the current position of each sim
+ *  and to get it's current direction of movement. From this value, try to 
+ *  estimate if it can handle the current load, or if not, try to hand off to
+ *  nearest player. 
+ *  This judgement will also be based on proximity of sim relative
+ *  to current owner and other "near" players.
+ *  There are two metrics of proximity :-
+ *  1) Closeness to players
+ *  2) Bounding box (size and shape, always being a rectangle, is adjustable)
+ *  Once player decides it wants to transfer some load to another player, it
+ *  parleys with it and tries to make the other player accept it. If accept is
+ *  successful, then it transfers control of the sim to the other player,
+ *  otherwise it keeps it with itself. If a player receives a request from
+ *  another player to accept a sim from it, this player chooses some metric to
+ *  see if it is able to accept it; if yes, it accepts it, increases its
+ *  simcount, otherwise it declines.
+ *  (This is by itself a load-balancing algorithm when the system is in a stable
+ *  state).
+ *  Transfer of control involves player informing the other player about the 
+ *  current position and trajectory of the sim, decreasing its own simcount; 
+ *  the recipient player increases its own simcount and records the sim attributes.
+ *  Once transfers have been made among all parties, another timestep in the
+ *  lock-step mechanism is advanced by computing the current positions of the sims
+ *  and communicating with other players. This might involve broadcasting current
+ *  value of bounding box, in case that is what we are using (in which case new
+ *  values of bounding boxes will also have to be calculated).
+ *
+ *  Think about messaging model.
+ *  Make it flexible, so that different metrics can be used on the fly for 
+ *  load balancing, i.e. to enable a player to decide whether to transfer
+ *  or not, and to accept or not.
+ *  Also decide what exactly to do regarding the bounding boxes, whether they
+ *  must be calculated on the fly,a dn also whether they are to be used as
+ *  a metric for load balancing.
+ */
+

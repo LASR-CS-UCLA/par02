@@ -8,7 +8,8 @@
 #define MAX_ROUNDS 100
 #define METRIC_FOR_LOAD_BALANCING 1
 /* Metric for deciding what algorithm to use for load balancing
- * 1 -- Proximity metric
+ * 1 -- Proximity Metric
+ * 2 -- Bounding Box
  */
 
 #define CENTRALIZED 0
@@ -16,6 +17,22 @@
  * 0 -- Fully decentralized
  * 1 -- Centralized; one of the players knows everything
  */
+
+typedef struct
+{
+	double pos_x;
+	double temp_pos_x;
+	double pos_y;
+	double temp_pos_y;
+	double head_theta;
+	double temp_head_theta;
+	double vel_s;
+	char it_flag;
+	char draws;
+	int colorR;
+	int colorG;
+	int colorB;
+} my_sim;
 
 struct bounding_box
 {
@@ -193,6 +210,16 @@ int find_nearest_player(int x,int y,int me,int *px,int *py,int n)
 	return index;
 }
 
+int count(int *target,int num,int id)
+{
+	int i,counter=0;
+	for(i=0;i<num;i++)
+		if(target[i]==id)
+			counter++;
+	return counter;
+}
+
+
 
 main(int argc, char *argv[])
 {
@@ -226,29 +253,103 @@ main(int argc, char *argv[])
 	int i,j,k;
 	int x,y;
 	int *dist;
+	int wait_flag;					/**** Semaphore Flag ****/
 	int my_box[4];
 	int **regions;
 	int *mask;						/**** Temporary scratchpad ****/
+	int *target;
+	int *flag;
 	char temp[]="local_box_data.";
 	char query[30],answer[30];
+	
+	my_sim mysim_sent;
+	my_sim *mysim_recv
+	int blength[12];
+	MPI_Aint add[13];
+	MPI_Aint disp[12];
+	MPI_Datatype stype[12];
+	MPI_Datatype new_sim_type;
+	
 	Sim *simarray[500];
-	MPI_Status status;
-	MPI_Request req;
+	MPI_Status *status;
+	MPI_Request *req,rep;
 	
+	stype[0]=MPI_DOUBLE;
+	stype[1]=MPI_DOUBLE;
+	stype[2]=MPI_DOUBLE;
+	stype[3]=MPI_DOUBLE;
+	stype[4]=MPI_DOUBLE;
+	stype[5]=MPI_DOUBLE;
+	stype[6]=MPI_DOUBLE;
+	stype[7]=MPI_CHAR;
+	stype[8]=MPI_CHAR;
+	stype[9]=MPI_INT;
+	stype[10]=MPI_INT;
+	stype[11]=MPI_INT;
+
+	blength[0]=1;
+	blength[1]=1;
+	blength[2]=1;
+	blength[3]=1;
+	blength[4]=1;
+	blength[5]=1;
+	blength[6]=1;
+	blength[7]=1;
+	blength[8]=1;
+	blength[9]=1;
+	blength[10]=1;
+	blength[11]=1;
 	
+	MPI_Address(&mysim_sent,&add[0]);
+	MPI_Address(&(mysim_sent.pos_x),&add[1]);
+	MPI_Address(&(mysim_sent.temp_pos_x),&add[2]);
+	MPI_Address(&(mysim_sent.pos_y),&add[3]);
+	MPI_Address(&(mysim_sent.temp_pos_y),&add[4]);
+	MPI_Address(&(mysim_sent.head_theta),&add[5]);
+	MPI_Address(&(mysim_sent.temp_head_theta),&add[6]);
+	MPI_Address(&(mysim_sent.vel_s),&add[7]);
+	MPI_Address(&(mysim_sent.it_flag),&add[8]);
+	MPI_Address(&(mysim_sent.draws),&add[9]);
+	MPI_Address(&(mysim_sent.colorR),&add[10]);
+	MPI_Address(&(mysim_sent.colorG),&add[11]);
+	MPI_Address(&(mysim_sent.colorB),&add[12]);
+
+	disp[0]=add[1]-add[0];
+	disp[1]=add[2]-add[1];
+	disp[2]=add[3]-add[2];
+	disp[3]=add[4]-add[3];
+	disp[4]=add[5]-add[4];
+	disp[5]=add[6]-add[5];
+	disp[6]=add[7]-add[6];
+	disp[7]=add[8]-add[7];
+	disp[8]=add[9]-add[8];
+	disp[9]=add[10]-add[9];
+	disp[10]=add[11]-add[10];
+	disp[11]=add[12]-add[11];
+
+	MPI_Type_struct(12,blength,disp,stype,&new_sim_type);
+	MPI_Type_commit(&new_sim_type);
+				
+					
 	MPI_Init(&argc,&argv);
 	MPI_Comm_rank(MPI_COMM_WORLD,&my_rank);
 	MPI_Comm_size(MPI_COMM_WORLD,&p);
 
+	mysim_recv=(my_sim *)malloc(p*sizeof(my_sim));
 	positionx = (int *)malloc(p*sizeof(int));
 	positiony = (int *)malloc(p*sizeof(int));
 	mask = (int *)malloc(p*sizeof(int));
+	flag = (int *)malloc(p*sizeof(int));
+	status = (MPI_Status *)malloc(p*sizeof(MPI_Status));
+	req = (MPI_Request *)malloc(p*sizeof(MPI_Request));
+	rep = (MPI_Request *)malloc(p*sizeof(MPI_Request));
 	
 	sprintf(myrank,"%d",my_rank);
 	pt=fopen(strcat(temp,myrank),"r");
 	
 	fscanf(pt,"%d",&sim_count);
 	dist=(int *)malloc(sim_count*sizeof(int));
+	target = (int *)malloc(sim_count*sizeof(int));
 	
 	for(i=0;i<sim_count;i++)
 		simarray[i]=simlist->pop_front();
@@ -307,7 +408,10 @@ main(int argc, char *argv[])
 				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
 		}
 		for(i=0;i<p;i++)
+		{
 			make_bounding_box(&bregions[i],regions[i]);
+			regulate(bregions[i]);
+		}
 	}
 
 	fclose(pt);
@@ -316,45 +420,10 @@ main(int argc, char *argv[])
 		printf("%d) %d:%d :: %d:%d\n",my_rank,regions[i][0],regions[i][1],regions[i][2],regions[i][3]);*/
 	
 
-/*  Function of each player is to calculate the current position of each sim
- *  and to get it's current direction of movement. From this value, try to 
- *  estimate if it can handle the current load, or if not, try to hand off to
- *  nearest player. 
- *  This judgement will also be based on proximity of sim relative
- *  to current owner and other "near" players.
- *  There are two metrics of proximity :-
- *  1) Closeness to players
- *  2) Bounding box (size and shape, always being a rectangle, is adjustable)
- *  Once player decides it wants to transfer some load to another player, it
- *  parleys with it and tries to make the other player accept it. If accept is
- *  successful, then it transfers control of the sim to the other player,
- *  otherwise it keeps it with itself. If a player receives a request from
- *  another player to accept a sim from it, this player chooses some metric to
- *  see if it is able to accept it; if yes, it accepts it, increases its
- *  simcount, otherwise it declines.
- *  (This is by itself a load-balancing algorithm when the system is in a stable
- *  state).
- *  Transfer of control involves player informing the other player about the 
- *  current position and trajectory of the sim, decreasing its own simcount; 
- *  the recipient player increases its own simcount and records the sim attributes.
- *  Once transfers have been made among all parties, another timestep in the
- *  lock-step mechanism is advanced by computing the current positions of the sims
- *  and communicating with other players. This might involve broadcasting current
- *  value of bounding box, in case that is what we are using (in which case new
- *  values of bounding boxes will also have to be calculated).
- *
- *  Think about messaging model.
- *  Make it flexible, so that different metrics can be used on the fly for 
- *  load balancing, i.e. to enable a player to decide whether to transfer
- *  or not, and to accept or not.
- *  Also decide what exactly to do regarding the bounding boxes, whether they
- *  must be calculated on the fly,a dn also whether they are to be used as
- *  a metric for load balancing.
- */
-
-
 	for(rounds=0;rounds<MAX_ROUNDS;rounds++)
 	{
+	  if(METRIC_FOR_LOAD_BALANCING == 1)
+	  {
 		/**** Lock step function -- SIM CALCULATIONS ****/
 		for(i=0; i < sim_count; i++)
 		{
@@ -369,11 +438,6 @@ main(int argc, char *argv[])
 				MPI_Bcast(positiony[i],1,MPI_INT,i,MPI_COMM_WORLD);
 			}
 		}
-
-		/* HERE SPECIFIC POLICY STARTS;
-		 	* TO IMPLEMENT DIFFERENT LOAD BALANCING POLICIES,
-		 * WE MUST CHANGE THE CODE GIVEN BELOW
-		 */
 
 		if(sim_count > capacity_limit)
 		{
@@ -398,22 +462,251 @@ main(int argc, char *argv[])
 					mask[i]=1;
 		
 			i = sim_count-capacity_limit;
-		
-			// POTENTIAL STRATEGY -- Send messages to all other
-			// processes. Make everyone recv a message from
-			// all other processes. The processes with which
-			// one is parleying get the actual requests, and
-			// the others get only blank messages. From then on
-			// communication goes on only between interested
-			// parties, who have found out each others' identities.
+			
 			for(j=0;j<i;j++)
+				target[j]=find_nearest_player(simarray[j]->get_x(),simarray[j]->get_y(),my_rank,positionx,positiony,p);
+			
+			for(j=0;j<p;j++)
 			{
-				target=find_nearest_player(simarray[j]->get_x(),simarray[j]->get_y(),my_rank,positionx,positiony,p);
-				//parley(target);
-				MPI_Isend("TAKE",5,MPI_CHAR,target,tag,MPI_COMM_WORLD,&req);
+				if(j==my_rank)
+					continue;
+				nsim=count(target,i,j);
+				MPI_Isend(&nsim,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
 			}
-			MPI_Irecv(query,);
+			for(j=0;j<p;j++)
+			{
+				if(j==my_rank)
+					continue;
+				MPI_Irecv(&query[j],1,MPI_INT,j,tag,MPI_COMM_WORLD,&rep[j]);
+			}
+
+			// Semaphore for first round of message passing
+			while(1)
+			{
+				for(j=0;j<p;j++)
+				{
+					if(j==my_rank)
+						continue;
+					MPI_Test(&rep[j],&flag[j],&status[j]);
+					if(flag[j]==0)
+						wait_flag=0;
+					else
+						wait_flag=1;
+				}
+				if(wait_flag==1)
+				{
+					int temp_scount = sim_count;
+					for(j=0;j<p;j++)
+					{
+						mask[j]=-1;
+						if(j==my_rank)
+							continue;
+						if(query[j]==0)
+							continue;
+						if(temp_scount >= capacity_limit)
+						{
+							int val=-1;
+							MPI_Isend(&val,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+						}
+						else
+						{
+							if(temp_scount+query[j] > capacity_limit)
+							{
+								int tnum=capacity_limit-temp_scount;
+								MPI_Isend(&tnum,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+								temp_scount=capacity_limit;
+								mask[j]=tnum;
+							}
+							else
+							{
+								MPI_Isend(&query[j],1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+								temp_sount+=query[j];
+								mask[j]=query[j];
+							}
+						}
+					}
+					break;
+				}
+			}
+			// Semaphore Ends here
+			
+			// Receive messages containing number of sims accepted
+			for(j=0;j<p;j++)
+			{
+				if(j==my_rank)
+					continue;
+				if(count(target,i,j)==0)
+					continue;  /** No sims sent to these players **/
+				
+				MPI_Irecv(&query[j],1,MPI_INT,j,tag,MPI_COMM_WORLD,&rep[j]);
+			}
+
+			// Now send sims to the other players.
+			// Modify your sim list.
+			while(1)
+			{
+				for(j=0;j<p;j++)
+				{
+					if(j==my_rank)
+						continue;
+					if(count(target,i,j)==0)
+						continue;
+					MPI_Test(&rep[j],&flag[j],&status[j]);
+					if(flag[j]==0)
+						wait_flag=0;
+					else
+						wait_flag=1;
+				}
+				if(wait_flag==1)
+				{
+					int ncount=0;
+					int *count;
+					count=(int *)malloc(p*sizeof(int));
+					for(j=0;j<p;j++)
+						count[j]=0;
+					
+					k = sim_count;
+					
+					for(j=0;j<i;j++)
+					{
+							if(count[target[j]] < rep[target[j]])
+							{
+								mysim_sent.pos_x=simarray[j]->pos_x;
+								mysim_sent.temp_pos_x=simarray[j]->temp_pos_x;
+								mysim_sent.pos_y=simarray[j]->pos_y;
+								mysim_sent.temp_pos_y=simarray[j]->temp_pos_y;
+								mysim_sent.head_theta=simarray[j]->head_theta;
+								mysim_sent.temp_head_theta=simarray[j]->temp_head_theta;
+								mysim_sent.vel_s=simarray[j]->vel_s;
+								if(simarray[j]->it_flag == true)
+									mysim_sent.it_flag='1';
+								else
+									mysim_sent.it_flag='0';
+								if(simarray[j]->draws == true)
+									mysim_sent.draws='1';
+								else
+									mysim_sent.draws='0';
+								mysim_sent.colorR=simarray[j]->colorR;
+								mysim_sent.colorG=simarray[j]->colorG;
+								mysim_sent.colorB=simarray[j]->colorB;
+								
+								MPI_Isend(&mysim_sent,1,new_sim_type,target[j],tag,MPI_COMM_WORLD,&req[j]);
+								count[target[j]]++;
+								simarray[j]=NULL;
+								sim_count--;
+							}
+					}
+					for(j=0;j<k;j++)
+					{
+						if(simarray[j]!=NULL)
+							simarray[ncount++]=simarray[j];
+					}
+					break;
+				}
+			}
+
+			// Now wait for sims that you accepted to arrive
+			int rscount=0;
+			for(j=0;j<p;j++)
+			{
+				if(j==my_rank)
+					continue;
+				if(count(target,i,j)==0)
+					continue;
+				
+				if(mask[j]!=-1)
+				{
+					for(k=0;k<mask[j];k++)
+					{
+						MPI_Irecv(&mysim_recv[rscount],1,new_sim_type,j,tag,MPI_COMM_WORLD,&rep[rscount]);
+						rscount++;
+					}
+				}
+			}
+			
+			while(1)
+			{
+				for(j=0;j<rscount;j++)
+				{
+					MPI_Test(&rep[j],&flag[j],&status[j]);
+					if(flag[j]==0)
+						wait_flag=0;
+					else
+						wait_flag=1;
+				}
+				if(wait_flag==1)
+				{
+					for(j=0;j<rscount;j++)
+					{
+						simarray[sim_count]->pos_x=mysim_recv[j].pos_x;
+						simarray[sim_count]->temp_pos_x=mysim_recv[j].temp_pos_x;
+						simarray[sim_count]->pos_y=mysim_recv[j].pos_y;
+						simarray[sim_count]->temp_pos_y=mysim_recv[j].temp_pos_y;
+						simarray[sim_count]->head_theta=mysim_recv[j].head_theta;
+						simarray[sim_count]->temp_head_theta=mysim_recv[j].temp_head_theta;
+						simarray[sim_count]->vel_s=mysim_recv[j].vel_s;
+						if(mysim_recv[j].it_flag=='1')
+							simarray[sim_count]->it_flag=true;
+						else
+							simarray[sim_count]->it_flag=false;
+						if(mysim_recv[j].draws=='1')
+							simarray[sim_count]->draws=true;
+						else
+							simarray[sim_count]->draws=false;
+						simarray[sim_count]->colorR=mysim_recv[j].colorR;
+						simarray[sim_count]->colorG=mysim_recv[j].colorG;
+						simarray[sim_count]->colorB=mysim_recv[j].colorB;
+						sim_count++;
+					}
+					break;
+				}
+			}
 		}
+	  }
+	  
+	  if(METRIC_FOR_LOAD_BALANCING == 2)    /**** Bounding Box ****/
+	  {
+		/**** Lock step function -- SIM CALCULATIONS ****/
+		
+		int oldx = position_x
+		int oldy = position_y;
+		
+		for(i=0; i < sim_count; i++)
+		{
+			calc_sim();   /***   GET THIS FROM SHANE  ***/
+			position_x = calc_player_pos_x();
+			position_y = calc_player_pos_y();
+			positionx[my_rank]=position_x;
+			positiony[my_rank]=position_y;
+			bregions[my_rank].x1=bregions[i].x1+position_x-oldx;
+			bregions[my_rank].y1=bregions[i].y1+position_y-oldy;
+			bregions[my_rank].x2=bregions[i].x2+position_x-oldx;
+			bregions[my_rank].y2=bregions[i].y2+position_y-oldy;
+			regions[my_rank][0]=bregions[my_rank].x1;
+			regions[my_rank][1]=bregions[my_rank].y1;
+			regions[my_rank][2]=bregions[my_rank].x2;
+			regions[my_rank][3]=bregions[my_rank].y2;
+			for(i=0;i<p;i++)
+			{
+				MPI_Bcast(positionx[i],1,MPI_INT,i,MPI_COMM_WORLD);
+				MPI_Bcast(positiony[i],1,MPI_INT,i,MPI_COMM_WORLD);
+				MPI_Bcast(regions[i],4,MPI_INT,i,MPI_COMM_WORLD);
+				if(CENTRALIZED == 1)
+					MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
+			}
+			for(i=0;i<p;i++)
+			{
+				make_bounding_box(&bregions[i],regions[i]);
+				regulate(bregions[i]);
+			}
+		}
+
+		// Start the protocol. First decide which sims to send to other players.
+		// Send sims if they lie in the overlapping region.
+		// Accept sims only if your bounding box size deos not increase.
+		
+	  }
+
 	}
 
 	MPI_Finalize();
