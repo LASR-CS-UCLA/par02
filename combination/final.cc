@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/time.h>
 #include "SDL.h"
 #include <stdlib.h>
 #include <math.h>  // MHR added for cos() sin() functions
@@ -21,8 +22,9 @@
 
 #include "mpi.h"
 
-#define MAX_ROUNDS 10
+#define MAX_ROUNDS 1000
 #define METRIC_FOR_LOAD_BALANCING 1
+
 /* Metric for deciding what algorithm to use for load balancing
  * 1 -- Proximity Metric
  * 2 -- Bounding Box
@@ -401,7 +403,7 @@ void createSims(KrSpriteResource* particleRes,
 		Sim** sims,
 		int numsims)
 {
-  GlRandom random;
+  //GlRandom random;
   double x;
   double y;
   double theta; 
@@ -517,13 +519,24 @@ void createPlayer(KrSpriteResource* particleRes,
 
 int main( int argc, char *argv[] )
 {
+
+  int round_counter=0;
+  int curr_message_counter=0;
+  int total_mesg=0;
+  int mesg_byte_counter=0;
+  struct timeval curr_time;
+  double ctime,start_time;
+ 
+  gettimeofday(&curr_time,(struct timezone *)0);
+  start_time=(double)curr_time.tv_sec + ((double)curr_time.tv_usec)/((double)1000000);
+  
   // Our single keyboard-controlled player in this example
   Player player;
 
   // linked list for our spell effects.
 
   // A random number generator.
-  GlRandom random;
+  //GlRandom random;
 
   int numsims;
 
@@ -553,10 +566,7 @@ int main( int argc, char *argv[] )
 	double *positiony;					/**** Y-coordinates of other players ****/
 	
 	
-	FILE *pt;
-	char myrank[25];
 	int i,j,k;
-	int rounds;						/**** Number of rounds of play ****/
 	double x,y;
 	double *dist;
 	int wait_flag;					/**** Semaphore Flag ****/
@@ -567,9 +577,9 @@ int main( int argc, char *argv[] )
 	int *mask;						/**** Temporary scratchpad ****/
 	int *target;
 	int *flag;
-	char temp[]="local_box_data.";
-	char temp_str[10];
-	Sim *test_sim;
+	//char temp[]="local_box_data.";
+	//char temp_str[10];
+	//Sim *test_sim;
 	
 	my_sim mysim_sent;
 	my_sim mysim_recv[500];
@@ -667,7 +677,7 @@ int main( int argc, char *argv[] )
   bool speedup = false;
   bool slowdown = false;
   bool it_flag = true;
-  bool change_it_flag = false;
+  //bool change_it_flag = false;
   bool a_key = true;
 
 
@@ -767,6 +777,7 @@ int main( int argc, char *argv[] )
 			if(CENTRALIZED == 1)
 				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
 		}
+		total_mesg+=2*p;
 	}
 
 	if(METRIC_FOR_LOAD_BALANCING == 2)
@@ -811,6 +822,7 @@ int main( int argc, char *argv[] )
 			if(CENTRALIZED == 1)
 				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
 		}
+		total_mesg+=3*p;
 		for(i=0;i<p;i++)
 		{
 			make_bounding_box(&bregions[i],regions[i]);
@@ -901,12 +913,12 @@ int main( int argc, char *argv[] )
 			  player.forwardSpeed, it_flag,
 			  0, 0, 0, particleRes, engine, false);
 
-	    v_x = player.forwardSpeed * cos(player.angle);
-	    v_y = player.forwardSpeed * sin(player.angle);
+	    v_x = (int)(player.forwardSpeed * cos(player.angle));
+	    v_y = (int)(player.forwardSpeed * sin(player.angle));
 
 	    // checking for neighbors
 	    if(a_key)
-	    for(int j=0; j<numsims; j++) {
+	    for(j=0; j<numsims; j++) {
 	      if (playerSim.distance(sims[j])<SIGHT_RADIUS) {
 		  sims[j]->add_neighbor(&playerSim);
 
@@ -980,7 +992,7 @@ int main( int argc, char *argv[] )
 	    player.y = player.y + player.yAdj;
 
 	    if (player.x < 0) {
-	      player.x = abs(player.x);
+	      player.x = fabs(player.x);
 	      player.angle = -(player.angle+M_PI);
 	    }
 	    else if (player.x > SCREEN_SIZE_X ) {
@@ -988,7 +1000,7 @@ int main( int argc, char *argv[] )
 	      player.angle = -(player.angle+M_PI);
 	    }
 	    if (player.y < 0) {
-	      player.y = abs(player.y);
+	      player.y = fabs(player.y);
 	      player.angle = -(player.angle);
 	    }
 	    else if (player.y > SCREEN_SIZE_Y ) {
@@ -1017,7 +1029,7 @@ int main( int argc, char *argv[] )
 	    // Walk the list and move the particles
 	    //	    GlCircleListIterator< Sim > it( sims );
 	    //	    for( it.Begin(); !it.Done(); it.Next() )
-	    for (int j=0; j<numsims; j++)
+	    for (j=0; j<numsims; j++)
 	      {
 		/*
 		KrSprite* particle = it.Current().particle;
@@ -1051,7 +1063,7 @@ int main( int argc, char *argv[] )
 		sims[j]->update();
 	      }
 
-	    for (int j=0; j<numsims; j++)
+	    for (j=0; j<numsims; j++)
 	      {
 
 		sims[j]->finalize_update();
@@ -1065,6 +1077,9 @@ int main( int argc, char *argv[] )
 	  
 	  if(METRIC_FOR_LOAD_BALANCING == 1)
 	  {
+		curr_message_counter=0;
+		round_counter++;
+			  
 		/**** Lock step function -- SIM CALCULATIONS ****/
 	
 		/*for(i=0;i<sim_count;i++)
@@ -1079,7 +1094,7 @@ int main( int argc, char *argv[] )
 			MPI_Bcast(&positionx[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
 			MPI_Bcast(&positiony[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
 		}
-
+		curr_message_counter+=2*p;
 		//if(sim_count > capacity_limit)
 		if(true)
 		{
@@ -1119,6 +1134,7 @@ int main( int argc, char *argv[] )
 				else
 					nsim=count(target,i,j);
 				MPI_Isend(&nsim,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+				curr_message_counter++;
 				//printf("%d : Sent to %d\n",my_rank,j);
 			}
 			MPI_Barrier(MPI_COMM_WORLD);
@@ -1163,6 +1179,7 @@ int main( int argc, char *argv[] )
 						{
 							val=-1;
 							MPI_Isend(&val,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+							curr_message_counter++;
 							//printf("%d : Sending to %d : %d\n",my_rank,j,val);
 						}
 						else
@@ -1171,6 +1188,7 @@ int main( int argc, char *argv[] )
 							{
 								tnum=capacity_limit-temp_scount;
 								MPI_Isend(&tnum,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+								curr_message_counter++;
 								//printf("%d : Sending to %d : %d\n",my_rank,j,tnum);
 								temp_scount=capacity_limit;
 								mask[j]=tnum;
@@ -1178,6 +1196,7 @@ int main( int argc, char *argv[] )
 							else
 							{
 								MPI_Isend(&query[j],1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+								curr_message_counter++;
 								//printf("%d : Sending to %d : %d\n",my_rank,j,query[j]);
 								temp_scount+=query[j];
 								mask[j]=query[j];
@@ -1267,6 +1286,7 @@ int main( int argc, char *argv[] )
 								mysim_sent.colorB=simarray[j]->get_colorB();
 								
 								MPI_Isend(&mysim_sent,1,new_sim_type,target[j],tag,MPI_COMM_WORLD,&req[j]);
+								curr_message_counter++;
 								//printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
 								//printf("%d : Sending sim number %d to %d\n",my_rank,j,target[j]);
 								count[target[j]]++;
@@ -1371,14 +1391,21 @@ int main( int argc, char *argv[] )
 				}
 			}*/
 			/*printf("Sim Stats for %d\n----------------\n\n",my_rank);
-			printf("%d : Sim count = %d\n",my_rank,sim_count);
-			for(j=0;j<sim_count;j++)
+			*/printf("%d : %d :: Sim count = %d\n",my_rank,round_counter,sim_count);
+			/*for(j=0;j<sim_count;j++)
 			{
 				printf("X : %f\n",simarray[j]->get_x());
 				printf("Y : %f\n",simarray[j]->get_y());
 			}*/
 		}
 		numsims=sim_count;
+		total_mesg+=curr_message_counter;
+  		gettimeofday(&curr_time,(struct timezone *)0);
+  		ctime=(double)curr_time.tv_sec + ((double)curr_time.tv_usec)/((double)1000000) - start_time;
+		printf("%d : End of round %d : %d,%f\n",my_rank,round_counter,curr_message_counter,(double)(((double)total_mesg)/((double)round_counter)));
+	    printf("%d : Current time taken : %f\n",my_rank,ctime);
+		if(round_counter==MAX_ROUNDS)
+			exit(0);
 	  }
 	  
 	  if(METRIC_FOR_LOAD_BALANCING == 2)    /**** Bounding Box ****/
@@ -1411,6 +1438,9 @@ int main( int argc, char *argv[] )
 		
 		for(i=0;i<p;i++)
 			mask[i]=0;
+
+		curr_message_counter=0;
+		round_counter++;
 		
 		//for(i=0; i<sim_count;i++)
 		//	simarray[i]->update();   /***   GET THIS FROM SHANE  ***/
@@ -1420,17 +1450,17 @@ int main( int argc, char *argv[] )
 		positionx[my_rank]=position_x;
 		positiony[my_rank]=position_y;
 		
-		my_box[0]=bregions[my_rank].x1=bregions[my_rank].x1+position_x-oldx;
+		/*my_box[0]=bregions[my_rank].x1=bregions[my_rank].x1+position_x-oldx;
 		my_box[1]=bregions[my_rank].y1=bregions[my_rank].y1+position_y-oldy;
 		my_box[2]=bregions[my_rank].x2=bregions[my_rank].x2+position_x-oldx;
-		my_box[3]=bregions[my_rank].y2=bregions[my_rank].y2+position_y-oldy;
+		my_box[3]=bregions[my_rank].y2=bregions[my_rank].y2+position_y-oldy;*/
 	    
 
-		/*my_box[0]=bregions[my_rank].x1=mybox.x1+position_x-oldx;
+		my_box[0]=bregions[my_rank].x1=mybox.x1+position_x-oldx;
 		my_box[1]=bregions[my_rank].y1=mybox.y1+position_y-oldy;
 		my_box[2]=bregions[my_rank].x2=mybox.x2+position_x-oldx;
 		my_box[3]=bregions[my_rank].y2=mybox.y2+position_y-oldy;
-		*/
+		
 		make_bounding_box(&mybox,my_box);
 		regions[my_rank][0]=bregions[my_rank].x1;
 		regions[my_rank][1]=bregions[my_rank].y1;
@@ -1452,6 +1482,7 @@ int main( int argc, char *argv[] )
 			if(CENTRALIZED == 1)
 				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
 		}
+		curr_message_counter+=3*p;
 		for(i=0;i<p;i++)
 		{
 			make_bounding_box(&bregions[i],regions[i]);
@@ -1492,6 +1523,7 @@ int main( int argc, char *argv[] )
 			if(overlap(mybox,bregions[i]) == 0)
 			{
 				MPI_Isend(temp_sim_index,1,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&req[i]);
+				curr_message_counter++;
 				sent_count[i]=1;
 				continue;
 			}
@@ -1506,9 +1538,12 @@ int main( int argc, char *argv[] )
 			if(tcount==0)
 				tcount=1;
 			MPI_Isend(temp_sim_index,tcount,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&req[i]);
+			curr_message_counter++;
 			sent_count[i]=tcount;
 		}
 
+		printf("%d: 1st round of sending\n",my_rank);
+		
 		MPI_Barrier(MPI_COMM_WORLD);
 		
 		// Now receive the sims
@@ -1524,17 +1559,8 @@ int main( int argc, char *argv[] )
 			accept_count[i]=0;
 			if(!(count==1 && recv_buf[0]==-1))
 			{
-				int position;
 				for(j=0;j<count;j=j+2)
 				{
-					if(present(mybox.x1,mybox.y1,bregions[i]))
-						position=1;
-					if(present(mybox.x1,mybox.y2,bregions[i]))
-						position=2;
-					if(present(mybox.x2,mybox.y1,bregions[i]))
-						position=3;
-					if(present(mybox.x2,mybox.y2,bregions[i]))
-						position=4;
 					if(not_increases(recv_buf[j],recv_buf[j+1],simarray,sim_count))
 						accept_list[accept_count[i]++]=j/2;
 				}
@@ -1542,14 +1568,22 @@ int main( int argc, char *argv[] )
 				{
 					accept_list[0]=-1;
 					MPI_Isend(accept_list,1,MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
+					curr_message_counter++;
 					mask[i]=-1;
 				}
 				else
+				{
+					for(j=0;j<accept_count[i];j++)
+						printf("%d : Accept_count[%d]=%d\n",my_rank,j,accept_list[j]);
 					MPI_Isend(accept_list,accept_count[i],MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
+					curr_message_counter++;
+				}
 			}
 			else
 				mask[i]=-1;
 		}
+		printf("%d: 2nd round of sending\n",my_rank);
+		
 		MPI_Barrier(MPI_COMM_WORLD);
 	
 		k=sim_count;
@@ -1561,6 +1595,11 @@ int main( int argc, char *argv[] )
 				continue;
 			MPI_Recv(recv_acc,1000,MPI_INT,i,tag+50,MPI_COMM_WORLD,&status[i]);
 			MPI_Get_count(&status[i],MPI_INT,&count);
+
+			printf("%d : Received count from %d : %d\n",my_rank,i,count);
+			
+			if(count==1 && recv_acc[0]==-1)
+				continue;
 			tcount=0;
 			other_count=0;
 					
@@ -1589,14 +1628,18 @@ int main( int argc, char *argv[] )
 			temp_sim_count=sim_count;
 			for(j=0;j<temp_sim_count;j++)
 			{
+				printf("%d : In loop 1\n",my_rank);
 				if(sim_mask[j]==i)
 				{
+					printf("%d : In loop 2\n",my_rank);
 					if(other_count>=count)
 						break;
 					if(simarray[j]==NULL)
 						continue;
-					if(recv_acc[other_count++]==tcount/2)
+					printf("%d : In loop 3 :: %d,%d\n",my_rank,recv_acc[other_count],tcount);
+					if(recv_acc[other_count]==tcount/2)
 					{
+						other_count++;
 						mysim_sent.pos_x=simarray[j]->get_x();
 						mysim_sent.pos_y=simarray[j]->get_y();
 						mysim_sent.head_theta=simarray[j]->get_head_theta();
@@ -1610,7 +1653,8 @@ int main( int argc, char *argv[] )
 						mysim_sent.colorB=simarray[j]->get_colorB();
 								
 						MPI_Isend(&mysim_sent,1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&req[j]);
-						//printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
+						curr_message_counter++;
+						printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
 						
 						delete sims[j];
 						simarray[j]=NULL;
@@ -1620,6 +1664,8 @@ int main( int argc, char *argv[] )
 				}
 			}
 		}
+		printf("%d: 3rd round of sending\n",my_rank);
+		
 		ncount=0;
 		for(j=0;j<k;j++)
 		{
@@ -1659,13 +1705,17 @@ int main( int argc, char *argv[] )
 				
 				MPI_Type_struct(8,blength,disp,stype,&new_sim_type);
 				MPI_Type_commit(&new_sim_type);
-					
+				
+				printf("%d : Just going to receive from %d : %d\n",my_rank,i,accept_count[i]);
+				
 				MPI_Recv(&mysim_recv[rscount],1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&stat);
-				//printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
+				printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
 				rscount++;
 			}
 		}	
 	 
+		printf("%d: Received sims\n",my_rank);
+		
 		MPI_Barrier(MPI_COMM_WORLD);
 		
 		for(i=0;i<rscount;i++)
@@ -1714,6 +1764,13 @@ int main( int argc, char *argv[] )
 	    //engine->Tree()->DeleteNode( box);
 	    /*delete box;	
 	    delete boxRes;*/
+		total_mesg+=curr_message_counter;
+  		gettimeofday(&curr_time,(struct timezone *)0);
+  		ctime=(double)curr_time.tv_sec + ((double)curr_time.tv_usec)/((double)1000000) - start_time;
+		printf("%d : End of round %d : %d,%f\n",my_rank,round_counter,curr_message_counter,(double)(((double)total_mesg)/((double)round_counter)));
+	    printf("%d : Current time taken : %f\n",my_rank,ctime);
+	    if(round_counter==MAX_ROUNDS)
+			exit(0);
 	  }
 	 
       if(capacity_limit<NUMSIMS)
