@@ -22,7 +22,7 @@
 
 #include "mpi.h"
 
-#define MAX_ROUNDS 100
+#define MAX_ROUNDS 300
 #define METRIC_FOR_LOAD_BALANCING 2
 
 /* Metric for deciding what algorithm to use for load balancing

@@ -1,0 +1,5 @@
+Total number of rounds = 300
+
+Testing for players = 1,2,3,4,5,6,7,8,9,10 : Sims = 5, Visibility radius = 40.0
+
+Testing for visibility radius = 10,20,40,80,200,600 : Sims =5, Players = 5
