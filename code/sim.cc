@@ -77,9 +77,9 @@ void Sim::set_it(bool new_it)
       if(draws) {
 	KrColorTransform color;
 
-	color.SetRed( colorR , 0 );
-	color.SetGreen( colorG, 0 );
-	color.SetBlue( colorB, 0 );
+	color.SetRed( 255 , 0 );
+	color.SetGreen( 105, 0 );
+	color.SetBlue( 180, 0 );
 	particle->SetScale( 1, 1, 0 );
 	particle->SetColor( color );
       }
@@ -141,6 +141,11 @@ Sim::Sim(double pos_x_,
     waver = 0;
     waver_flag = 0;
     flash = 0;
+    chaseR = 0;
+    chaseG = 0;
+    chaseB = 0;
+    chasedist = 600;
+
   }
 
 Sim::Sim(double pos_x_, 
@@ -196,6 +201,7 @@ Sim::Sim(double pos_x_,
       shadowXForm.SetBlue( 0, 0 );
       
       shadow->SetColor( shadowXForm );
+
     }
     else {
       temp_pos_x = pos_x;
@@ -206,6 +212,11 @@ Sim::Sim(double pos_x_,
     waver = 0;
     waver_flag = 0;
     flash = 0;
+    chaseR = 0;
+    chaseG = 0;
+    chaseB = 0;
+    chasedist = 600;
+
   }
 
 Sim::Sim(const Sim* sim_, 
@@ -257,6 +268,10 @@ Sim::Sim(const Sim* sim_,
     waver = 0;
     waver_flag = 0;
     flash = 0;
+    chaseR = 0;
+    chaseG = 0;
+    chaseB = 0;
+    chasedist = 600;
   }
 
 Sim::~Sim()
@@ -285,6 +300,9 @@ void Sim::update()
     double tempaffect = 0;
     
     double temptheta = 0;
+    double temptheta2 = 0;
+
+    double tempt1, tempt2;
     
     double v_x = vel_s * cos(head_theta);
     double v_y = vel_s * sin(head_theta);
@@ -313,13 +331,16 @@ void Sim::update()
 	tempaffect = 0;
       }
 
-    while(!(neighbor_sims->isEmpty()))
-      {	tempsim = neighbor_sims->pop_front();
+    while(!(neighbor_sims->isEmpty())){	
+
+      tempsim = neighbor_sims->pop_front();
 
       tempdist = distance(tempsim);
       tempx = tempsim->pos_x - pos_x;
       tempy = tempsim->pos_y - pos_y;
-
+      
+      
+      
       if(((int)tempy) != 0)
 	temptheta = acos(tempx/(sqrt(tempx*tempx + tempy*tempy)))+
 	  ((((int)tempy/abs((int)tempy))==-1)?M_PI:0)+ATTRACTION;
@@ -327,29 +348,37 @@ void Sim::update()
 	temptheta = ATTRACTION;
       else
 	temptheta = M_PI+ATTRACTION;
+      
+      /*
+      if(temptheta > 2*M_PI)
+	temptheta -= 2*M_PI;
+      else if(temptheta < 0)
+	temptheta += 2*M_PI;
+      */
+
       //      cout << "temptheta = " << temptheta 
       //	   << " & rel_dis = " << tempdist << endl;
-
+      
       //      cout << "distance = " << tempdist << endl << endl;
       //      cout << this << " neighbors 1" << neighbor_sims->getcount() << endl;
       if( (tempdist <= (SPRITE_WIDTH/2)) && (vel_s > (MAX_VEL/4)))
 	{
 	  if (acos((tempsim->vel_s*cos(tempsim->head_theta)*v_x + 
 		    tempsim->vel_s*sin(tempsim->head_theta)*v_y)
-			 /(sqrt(tempsim->vel_s*cos(tempsim->head_theta)*
-				tempsim->vel_s*cos(tempsim->head_theta)+
-				tempsim->vel_s*sin(tempsim->head_theta)*
-				tempsim->vel_s*sin(tempsim->head_theta))
-			   *sqrt(v_x*v_x+v_y*v_y))) > (M_PI/8)) {
+		   /(sqrt(tempsim->vel_s*cos(tempsim->head_theta)*
+			  tempsim->vel_s*cos(tempsim->head_theta)+
+			  tempsim->vel_s*sin(tempsim->head_theta)*
+			  tempsim->vel_s*sin(tempsim->head_theta))
+		     *sqrt(v_x*v_x+v_y*v_y))) > (M_PI/8)) {
 	    vel_s *= SPRITE_WIDTH/(2*SPRITE_WIDTH-tempdist);
 	    temp_head_theta = tempsim->head_theta;
-
+	    
 	    temp_pos_x += MAX_VEL * cos(temp_head_theta);
 	    temp_pos_y += MAX_VEL * sin(temp_head_theta);
 	  }
 	  else
 	    temp_head_theta *= 2;
-
+	  
 	  if ((tempsim->it_flag) && (!it_flag)){
 	    set_it(true);
 	    tempsim->set_it(false);
@@ -360,47 +389,87 @@ void Sim::update()
 	}
       
       //      cout << "(" <<(int) pos_x << ", " <<(int) pos_y << ") + (";
-
-      if((((int)tempx) != 0)&&(abs((int)tempdist)<(SIGHT_RADIUS-1)))
-	affect_x += ATTRACT_MAGNITUDE*cos(temptheta+2*M_PI)*
-	  log10(SIGHT_RADIUS-abs((int)tempdist))/log10(SIGHT_RADIUS);
-
-      //      cout << (int) affect_x << ", ";
-
-      if((((int)tempy) != 0)&&(abs((int)tempdist)<(SIGHT_RADIUS-1)))
-	affect_y += ATTRACT_MAGNITUDE*sin(temptheta+2*M_PI)*
-	  log10(SIGHT_RADIUS-abs((int)tempdist))/log10(SIGHT_RADIUS);
-
-      //      cout << (int) affect_y << ") to (" << tempsim->pos_x << ", "
-      //	   << tempsim->pos_y << ")" << endl;
-
-      /*
-	tempaffect = pos_x-tempdist*tempsim->pos_x;
-	if ((abs((int)tempaffect) > 0) && (abs((int)tempaffect)<(SIGHT_RADIUS-1)))
-	  affect_x += (ATTRACTION*log10(SIGHT_RADIUS-abs((int) tempaffect))/
-		       log10((int)SIGHT_RADIUS))*
-	    (((int)tempaffect/abs((int)tempaffect)));
-
-	tempaffect = pos_y-tempsim->pos_y;
-
-	if ((abs((int)tempaffect) > 0) && (abs((int)tempaffect)<(SIGHT_RADIUS-1))) {
-	  affect_y += (-1*ATTRACTION*log10(SIGHT_RADIUS-abs((int) tempaffect))/
-		       log10((int) SIGHT_RADIUS))*
-	    ((int) tempaffect/abs((int)tempaffect));
       
+      if(!it_flag){
+	
+	//	cout << 0 << " ";
+
+	if((((int)tempx) != 0)&&(abs((int)tempdist)<(SIGHT_RADIUS-1)))
+	  affect_x += ATTRACT_MAGNITUDE*cos(temptheta)*
+	    log10(SIGHT_RADIUS-abs((int)tempdist))/log10(SIGHT_RADIUS);
+	
+	//      cout << (int) affect_x << ", ";
+	
+	if((((int)tempy) != 0)&&(abs((int)tempdist)<(SIGHT_RADIUS-1)))
+	  affect_y += ATTRACT_MAGNITUDE*sin(temptheta)*
+	    log10(SIGHT_RADIUS-abs((int)tempdist))/log10(SIGHT_RADIUS);
+	
+	//      cout << (int) affect_y << ") to (" << tempsim->pos_x << ", "
+	//	   << tempsim->pos_y << ")" << endl;
+	
+	/*
+	  tempaffect = pos_x-tempdist*tempsim->pos_x;
+	  if ((abs((int)tempaffect) > 0) && (abs((int)tempaffect)<(SIGHT_RADIUS-1)))
+	  affect_x += (ATTRACTION*log10(SIGHT_RADIUS-abs((int) tempaffect))/
+	  log10((int)SIGHT_RADIUS))*
+	  (((int)tempaffect/abs((int)tempaffect)));
+	  
+	  tempaffect = pos_y-tempsim->pos_y;
+	  
+	  if ((abs((int)tempaffect) > 0) && (abs((int)tempaffect)<(SIGHT_RADIUS-1))) {
+	  affect_y += (-1*ATTRACTION*log10(SIGHT_RADIUS-abs((int) tempaffect))/
+	  log10((int) SIGHT_RADIUS))*
+	  ((int) tempaffect/abs((int)tempaffect));
+	  
+	  }
+	*/
+      } else {
+
+	//	cout << 1 << " ";
+
+	if (chaseR == 0) {
+	  chaseR = tempsim->colorR;
+	  chaseG = tempsim->colorG;
+	  chaseB = tempsim->colorB;
 	}
-      */
-      }
+
+	if((chaseR != tempsim->colorR) ||
+	   (chaseG != tempsim->colorG) ||
+	   (chaseB != tempsim->colorB)) {
+	  int tempt = ((int)(tempx*v_y + tempy*v_x))/
+	    abs((int)(tempx*v_y + tempy*v_x));
+	  
+	  tempt = head_theta;
+	  tempt += ((tempt == 1)?temptheta:-temptheta);
+	  if (tempt > 2*M_PI)
+	    tempt -= 2*M_PI;
+	  else if (tempt < 0)
+	    tempt += 2*M_PI;
+	  
+	  if (tempdist < chasedist)
+	    if ((tempt < M_PI/8) || (tempt > (15*M_PI/8))) {
+	      chaseR = tempsim->colorR;
+	      chaseG = tempsim->colorG;
+	      chaseB = tempsim->colorB;
+	      chasedist = tempdist;
+	    }
+	} else {
+	  affect_x = ATTRACT_MAGNITUDE*cos(temptheta);
+	  affect_y = ATTRACT_MAGNITUDE*sin(temptheta);
+	}
+      }      
+
+    }
 
     if (neighsims)
       {
 	// overloading tempx to mean the new desired x heading
 	
-	//	affect_x += (rand() % 2 - 1);
+	affect_x += (rand() % 3 - 1);
 
 	// ditto tempy
 	
-	//	affect_y += (rand() % 2 - 1);
+	affect_y += (rand() % 3 - 1);
 	
 	if (!((v_x == 0 && v_y == 0) || (affect_x == 0 && affect_y == 0)))
 	temptheta = acos((affect_x*v_x + affect_y*v_y)
@@ -409,10 +478,6 @@ void Sim::update()
 	else
 	  temptheta = 0;
 
-	if (abs(affect_x) > (4*ATTRACT_MAGNITUDE/5))
-	  vel_s -= ACCELERATION / 2 * cos(temp_head_theta);
-	if (abs(affect_y) > (4*ATTRACT_MAGNITUDE/5))
-	  vel_s -= ACCELERATION / 2 * sin(temp_head_theta);
 
       }
 
@@ -431,8 +496,6 @@ void Sim::update()
 
     if ((vel_s < MAX_VEL)&&(temptheta < (3*M_PI/4)))
       vel_s += ACCELERATION;
-    else
-      vel_s -= ACCELERATION;
     
     if (vel_s > MAX_VEL)
       vel_s -= ACCELERATION/3;     
@@ -441,28 +504,98 @@ void Sim::update()
     //    cout << "temptheta = " << (int)((temptheta / M_PI) * 180) 
     //	 << "& y' = " << affect_x*v_y+affect_y*v_x << endl;
 
+        /*
     if (temptheta > 0.2)
       temptheta = 0.2;
+        */
+
+
+    ///*
+    if (temptheta > 0.2)
+      temptheta2 = 0.2;
+    else
+      temptheta2 = temptheta;
+    //*/
+
 
     new_waver_flag = (affect_x*v_y+affect_y*v_x>=0)?1:-1;
+
+    /*
+    cout << "v = (" << v_x << ", " << v_y << ") affect = ("
+	 << affect_x << ", " << affect_y << ")" 
+	 << " makes " << new_waver_flag << endl;
+    */
+
+    //    /*
 
     if(new_waver_flag != waver_flag)
       waver++;
     else
       waver = 0;
-
-    if (waver == 4) {
-      new_waver_flag = waver_flag;
-      waver = 0;
-    }
-
-    waver_flag = new_waver_flag;
-
-    if (new_waver_flag >= 0)
-      temp_head_theta += temptheta;
-    else
-      temp_head_theta -= temptheta;
     
+    if(waver == 2) {
+      waver = -2;
+    }
+    else if (waver < 0) {
+      new_waver_flag = waver_flag;
+      waver++;
+    }
+    
+    waver_flag = new_waver_flag;
+    //    */    
+
+    ///*
+    tempt1 = temp_head_theta + temptheta2;
+    if (tempt1 > (2*M_PI))
+      tempt1 -= 2*M_PI;
+    if(abs((int)(tempt1*180/M_PI)-(int)(temptheta*180/M_PI)) >
+       abs((int)((tempt1-2*M_PI)*180/M_PI)-(int)(temptheta*180/M_PI)))
+      tempt1 -= 2*M_PI;
+
+    
+    tempt2 = temp_head_theta - temptheta2;
+    if (tempt2 < 0)
+      tempt2 += 2*M_PI;
+    if(abs((int)(tempt2*180/M_PI)-(int)(temptheta*180/M_PI)) >
+       abs((int)((tempt2-2*M_PI)*180/M_PI)-(int)(temptheta*180/M_PI)))
+      tempt2 -= 2*M_PI;
+
+    /*
+    cout << "temptheta = " << new_waver_flag*temptheta
+	 << " tempt1 = " << tempt1 << " & tempt2 = " << tempt2 << endl;
+
+    if(new_waver_flag < 0)
+      if (abs((int)(tempt1-(2*M_PI-temptheta)))<
+	  abs((int)(tempt2-(2*M_PI-temptheta))))
+	{
+	temp_head_theta = tempt1 - temptheta2;
+	cout << "tempt1" << endl;
+	}
+      else{
+	cout << "tempt2" << endl;
+	temp_head_theta = tempt2 + temptheta2;
+      }
+    else
+      if (abs((int)(tempt1-temptheta))<
+	  abs((int)(tempt2-temptheta)))
+	{
+	temp_head_theta = tempt1 - temptheta2;
+	cout << "tempt1" << endl;
+	}
+      else{
+	cout << "tempt2" << endl;
+	temp_head_theta = tempt2 + temptheta2;
+      }
+    */
+    ///*
+    if((((tempt1-temptheta)<(M_PI/8))&&((temptheta-tempt2)<(M_PI/8))) ||
+       (((temptheta-tempt1)<(M_PI/8))&&((tempt2-temptheta)<(M_PI/8))))
+      temp_head_theta = tempt1;
+    else if (new_waver_flag >= 0)
+      temp_head_theta += temptheta2;
+    else
+      temp_head_theta -= temptheta2;
+    //*/
     if (vel_s < MAX_VEL)
       vel_s += ACCELERATION;
     
@@ -480,6 +613,10 @@ void Sim::finalize_update() {
   pos_x = temp_pos_x;
   pos_y = temp_pos_y;
   head_theta = temp_head_theta;
+  if(head_theta > (2*M_PI))
+    head_theta -= 2*M_PI;
+  else if(head_theta < 0)
+    head_theta += 2*M_PI;
   it_flag = temp_it_flag;
 
   if (pos_x < 0) {
@@ -501,7 +638,10 @@ void Sim::finalize_update() {
 
   if(draws) {
 
-    if((flash==1) || (flash>=5)) {
+    if(flash==1)
+      flash = 0;
+
+    if(flash>=5) {
       KrColorTransform color;
 
       color.SetRed( colorR, 0 );
@@ -509,13 +649,10 @@ void Sim::finalize_update() {
       color.SetBlue( colorB, 0 );
 
       particle->SetColor( color );
-      if (flash==1)
-	flash = 0;
-      else {
-	flash++;
-	if (flash > 7)
-	  flash = 2;
-      }
+      flash++;
+      if (flash > 7)
+	flash = 2;
+    
     }
     if((flash>=2)&&(flash<5)) {
       particle->SetColor( white );

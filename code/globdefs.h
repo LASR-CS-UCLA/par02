@@ -11,7 +11,7 @@
 #define MAX_VEL      (it_flag ? 10 : 8)
 #define SIGHT_RADIUS 200.0
 #define ACCELERATION (it_flag ? 1 : .5)
-#define SPRITE_WIDTH 20
+#define SPRITE_WIDTH 26
 #define WIDTH_BUFFER 2
 #define SHADOW_DISTANCE 4.0
 

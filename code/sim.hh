@@ -77,6 +77,11 @@ class Sim
     int          colorG;
     int          colorB;
 
+    int          chaseR;
+    int          chaseG;
+    int          chaseB;
+    double       chasedist;
+
     SimLink*      neighbor_sims;
 
   };
