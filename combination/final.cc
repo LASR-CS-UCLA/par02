@@ -22,8 +22,8 @@
 
 #include "mpi.h"
 
-#define MAX_ROUNDS 1000
-#define METRIC_FOR_LOAD_BALANCING 1
+#define MAX_ROUNDS 100
+#define METRIC_FOR_LOAD_BALANCING 2
 
 /* Metric for deciding what algorithm to use for load balancing
  * 1 -- Proximity Metric
@@ -658,7 +658,7 @@ int main( int argc, char *argv[] )
 	req = (MPI_Request *)malloc(p*sizeof(MPI_Request));
 	rep = (MPI_Request *)malloc(p*sizeof(MPI_Request));
   
-	sleep(2*my_rank);
+	//sleep(2*my_rank);
   /*******************************/
 	
   
@@ -776,9 +776,9 @@ int main( int argc, char *argv[] )
 			MPI_Bcast(&positiony[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
 			if(CENTRALIZED == 1)
 				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
+			total_mesg+=2;
+			mesg_byte_counter+=16;
 		}
-		total_mesg+=2*p;
-		mesg_byte_counter+=16*p;
 	}
 
 	if(METRIC_FOR_LOAD_BALANCING == 2)
@@ -822,9 +822,9 @@ int main( int argc, char *argv[] )
 			MPI_Bcast(regions[i],4,MPI_DOUBLE,i,MPI_COMM_WORLD);
 			if(CENTRALIZED == 1)
 				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
+			total_mesg+=3;
+			mesg_byte_counter+=48;
 		}
-		total_mesg+=3*p;
-		mesg_byte_counter+=48*p;
 		for(i=0;i<p;i++)
 		{
 			make_bounding_box(&bregions[i],regions[i]);
@@ -1095,9 +1095,9 @@ int main( int argc, char *argv[] )
 		{
 			MPI_Bcast(&positionx[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
 			MPI_Bcast(&positiony[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
+			curr_message_counter+=2;
+			mesg_byte_counter+=16;
 		}
-		curr_message_counter+=2*p;
-		mesg_byte_counter+=16*p;
 		//if(sim_count > capacity_limit)
 		if(true)
 		{
@@ -1399,8 +1399,8 @@ int main( int argc, char *argv[] )
 				}
 			}*/
 			/*printf("Sim Stats for %d\n----------------\n\n",my_rank);
-			*/printf("%d : %d :: Sim count = %d\n",my_rank,round_counter,sim_count);
-			/*for(j=0;j<sim_count;j++)
+			printf("%d : %d :: Sim count = %d\n",my_rank,round_counter,sim_count);
+			for(j=0;j<sim_count;j++)
 			{
 				printf("X : %f\n",simarray[j]->get_x());
 				printf("Y : %f\n",simarray[j]->get_y());
@@ -1410,10 +1410,13 @@ int main( int argc, char *argv[] )
 		total_mesg+=curr_message_counter;
   		gettimeofday(&curr_time,(struct timezone *)0);
   		ctime=(double)curr_time.tv_sec + ((double)curr_time.tv_usec)/((double)1000000) - start_time;
-		printf("%d : End of round %d : %d,%f\n",my_rank,round_counter,curr_message_counter,(double)(((double)total_mesg)/((double)round_counter)));
-	    printf("%d : Current time taken : %f\n",my_rank,ctime);
+		//printf("%d : End of round %d : %d,%f\n",my_rank,round_counter,curr_message_counter,(double)(((double)total_mesg)/((double)round_counter)));
+	    //printf("%d : Current time taken : %f\n",my_rank,ctime);
 		if(round_counter==MAX_ROUNDS)
+		{
+			printf("Stats for node %d\n-------------------\n\nTotal number of rounds = %d\nTotal number of messages passed = %d\nTotal number of bytes transmitted = %d\nTotal time taken = %f\n\n",my_rank,round_counter,total_mesg,mesg_byte_counter,ctime);
 			exit(0);
+		}
 	  }
 	  
 	  if(METRIC_FOR_LOAD_BALANCING == 2)    /**** Bounding Box ****/
@@ -1488,9 +1491,9 @@ int main( int argc, char *argv[] )
 			MPI_Bcast(regions[i],4,MPI_DOUBLE,i,MPI_COMM_WORLD);
 			if(CENTRALIZED == 1)
 				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
+			curr_message_counter+=3;
+			mesg_byte_counter+=48;
 		}
-		curr_message_counter+=3*p;
-		mesg_byte_counter+=48*p;
 		for(i=0;i<p;i++)
 		{
 			make_bounding_box(&bregions[i],regions[i]);
@@ -1551,7 +1554,6 @@ int main( int argc, char *argv[] )
 			mesg_byte_counter+=8*tcount;
 			sent_count[i]=tcount;
 		}
-
 		MPI_Barrier(MPI_COMM_WORLD);
 		
 		// Now receive the sims
@@ -1582,8 +1584,6 @@ int main( int argc, char *argv[] )
 				}
 				else
 				{
-					for(j=0;j<accept_count[i];j++)
-						printf("%d : Accept_count[%d]=%d\n",my_rank,j,accept_list[j]);
 					MPI_Isend(accept_list,accept_count[i],MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
 					curr_message_counter++;
 					mesg_byte_counter+=4*accept_count[i];
@@ -1592,10 +1592,10 @@ int main( int argc, char *argv[] )
 			else
 				mask[i]=-1;
 		}
-		
 		MPI_Barrier(MPI_COMM_WORLD);
 	
 		k=sim_count;
+		temp_sim_count=sim_count;
 		for(i=0;i<p;i++)
 		{
 			if(i==my_rank)
@@ -1632,7 +1632,6 @@ int main( int argc, char *argv[] )
 			MPI_Type_struct(8,blength,disp,stype,&new_sim_type);
 			MPI_Type_commit(&new_sim_type);
 			
-			temp_sim_count=sim_count;
 			for(j=0;j<temp_sim_count;j++)
 			{
 				if(sim_mask[j]==i)
@@ -1659,7 +1658,7 @@ int main( int argc, char *argv[] )
 						MPI_Isend(&mysim_sent,1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&req[j]);
 						curr_message_counter++;
 						mesg_byte_counter+=45;
-						//printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
+						//printf("%d : %d : Sent sim to %d just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,round_counter,i,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
 						
 						delete sims[j];
 						simarray[j]=NULL;
@@ -1678,7 +1677,7 @@ int main( int argc, char *argv[] )
 		}
 
 		MPI_Barrier(MPI_COMM_WORLD);
-	
+
 		rscount=0;
 		for(i=0;i<p;i++)
 		{
@@ -1712,7 +1711,7 @@ int main( int argc, char *argv[] )
 				
 				
 				MPI_Recv(&mysim_recv[rscount],1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&stat);
-				//printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
+				//printf("%d : %d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,round_counter,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
 				rscount++;
 			}
 		}	
@@ -1768,10 +1767,14 @@ int main( int argc, char *argv[] )
 		total_mesg+=curr_message_counter;
   		gettimeofday(&curr_time,(struct timezone *)0);
   		ctime=(double)curr_time.tv_sec + ((double)curr_time.tv_usec)/((double)1000000) - start_time;
-		printf("%d : End of round %d : %d,%f\n",my_rank,round_counter,curr_message_counter,(double)(((double)total_mesg)/((double)round_counter)));
-	    printf("%d : Current time taken : %f\n",my_rank,ctime);
-	    if(round_counter==MAX_ROUNDS)
+		//printf("%d : End of round %d : %d,%f\n",my_rank,round_counter,curr_message_counter,(double)(((double)total_mesg)/((double)round_counter)));
+	    //printf("%d : Current time taken : %f\n",my_rank,ctime);
+	    //printf("%d : Sim count = %d\n",my_rank,sim_count);
+		if(round_counter==MAX_ROUNDS)
+		{
+			printf("Stats for node %d\n-------------------\n\nTotal number of rounds = %d\nTotal number of messages passed = %d\nTotal number of bytes transmitted = %d\nTotal time taken = %f\n\n",my_rank,round_counter,total_mesg,mesg_byte_counter,ctime);
 			exit(0);
+		}
 	  }
 	 
       if(capacity_limit<NUMSIMS)
