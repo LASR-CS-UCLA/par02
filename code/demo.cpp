@@ -1,0 +1,344 @@
+/*
+  Demo game using Kyra sprite library and SDL
+  by Max Robinson
+  copyright 2002
+  All rights reserved
+*/
+
+
+#include "SDL.h"
+#include <stdlib.h>
+#include <math.h>  // MHR added for cos() sin() functions
+#include "/usr/local/include/Kyra/engine/kyra.h"
+
+// Include the automatically generated header by the graphics tool
+#include "demo.h"
+
+#define SDL_TIMER_EVENT ( SDL_USEREVENT + 0 )
+const int TIMER_INTERVAL = 80;
+
+const int SCREENX = 640;
+const int SCREENY = 480;
+const int BOUNDING_BOX = 150;
+const double SHADOW_DISTANCE = 4.0;
+
+// MHR
+const int SPEED = 3; // No. of pixels each particle moves
+
+// A structure to store a sim's data.  Should really be a class, but that's
+// already been done by Shane.  For the sake of a quick demo, here's a struct
+struct Sim
+{
+  KrSprite* particle;
+  KrSprite* shadow;
+  double angle; // angle of direction in radians
+  double angularSpeed; // positive or negative value in radians / game move
+  double forwardSpeed; // forward speed in pixels / game move
+
+  // floating point values, only round to ints for screen display
+  double x;
+  double y;
+  double xAdj;
+  double yAdj;
+  double xShadowAdj;
+  double yShadowAdj;
+};
+
+
+Uint32 TimerCallback(Uint32 interval)
+{
+  SDL_Event event;
+  event.type = SDL_TIMER_EVENT;
+
+  SDL_PeepEvents( &event, 1, SDL_ADDEVENT, 0 );
+  return TIMER_INTERVAL;
+}
+
+void createSims(KrSpriteResource* particleRes, 
+		KrEngine* engine, 
+		GlCircleList< Sim > *sims)
+{
+  GlRandom random;
+  for (int i=0; i<10; i++)
+    {
+      int x, y;
+      Sim sim;
+
+      // The offsets are measured in pixels, and 
+      // measured in the source tga file.
+      x = random.Rand(SCREENX);	
+      y = random.Rand(SCREENY);
+
+      // Create the sim
+      sim.x = (double) x;
+      sim.y = (double) y;
+      sim.angle = (double) random.Rand(256) * 2.0 * 3.14159 
+	/ 256.0;
+      sim.particle = new KrSprite( particleRes );
+      sim.particle->SetPos( x, y );
+
+      engine->Tree()->AddNode( 0, sim.particle );
+
+      // Transform the color
+      KrColorTransform colorXForm;
+
+      // This takes the 3 color components, and scales
+      // them back by a random percentage. This essentially
+      // turns the white ball into a random color in
+      // RGB space.
+      colorXForm.SetRed( random.Rand( 256 ), 0 );
+      colorXForm.SetGreen( random.Rand( 256 ), 0 );
+      colorXForm.SetBlue( random.Rand( 256 ), 0 );
+
+      sim.particle->SetColor( colorXForm );
+
+      sims->PushBack( sim );
+    }
+}
+
+void createPlayer(KrSpriteResource* particleRes, 
+		  KrEngine* engine,
+		  Sim* player)
+{
+  int x, y;
+
+  // The offsets are measured in pixels, and 
+  // measured in the source tga file.
+  x = SCREENX / 2;	
+  y = SCREENY / 2;
+
+  // Create the sim
+  player->x = (double) x;
+  player->y = (double) y;
+  player->angle = 0.0;
+  player->angularSpeed = 0.0;
+  player->forwardSpeed = 0.0;
+  player->particle = new KrSprite( particleRes );
+  player->shadow = new KrSprite( particleRes );
+  player->particle->SetPos( x, y );
+  player->shadow->SetPos(x-(int)SHADOW_DISTANCE, y-(int)SHADOW_DISTANCE);
+
+  engine->Tree()->AddNode( 0, player->particle );
+  engine->Tree()->AddNode( 0, player->shadow );
+
+  // Transform the color
+  KrColorTransform colorXForm;
+
+  // Make the player blue colored
+  colorXForm.SetRed( 0, 0 );
+  colorXForm.SetGreen( 0, 0 );
+  colorXForm.SetBlue( 255, 0 );
+
+  player->particle->SetColor( colorXForm );
+
+  // Transform the color
+  KrColorTransform black;
+
+  // Make the player blue colored
+  black.SetRed( 0, 0 );
+  black.SetGreen( 0, 0 );
+  black.SetBlue( 0, 0 );
+
+  player->shadow->SetColor( black );
+}
+
+int main( int argc, char *argv[] )
+{
+  // Our single keyboard-controlled player in this example
+  Sim player;
+
+  // linked list for our spell effects.
+  GlCircleList< Sim > sims;
+  // A random number generator.
+  GlRandom random;
+
+  SDL_Surface* screen;
+
+  const SDL_version* sdlVersion = SDL_Linked_Version();
+  if ( sdlVersion->minor < 2 )
+    {
+      printf( "SDL version must be at least 1.2.0" );
+      exit( 254 );
+    }
+
+  /* Initialize the SDL library */
+  if ( SDL_Init(SDL_INIT_VIDEO|SDL_INIT_TIMER|SDL_INIT_NOPARACHUTE) < 0 ) {
+    printf( "Couldn't initialize SDL: %s\n",SDL_GetError());
+    exit(255);
+  }
+
+  /* Create a display for the image */
+  screen = SDL_SetVideoMode( SCREENX, SCREENY, 0, SDL_SWSURFACE );
+  if ( screen == NULL ) {
+    exit(3);
+  }
+
+  KrEngine* engine = new KrEngine( screen );
+  engine->Draw();
+
+  // Load the dat file.
+  // The dat file was carefully created in the sprite
+  // editor. Loading allows us access to the 
+  // MAGE, PARTICLE, and CARPET.
+  if ( !engine->Vault()->LoadDatFile( "demo.dat" ) )
+    {
+      printf( "Error loading the tutorial dat file\n" );
+      exit( 255 );
+    }
+
+  // Get the Particle resource
+  KrSpriteResource* particleRes = engine->Vault()->GetSpriteResource( TUT1_PARTICLE );
+  GLASSERT( particleRes );
+
+  KrRGBA gray, grayAlpha;
+  gray.Set( 128, 128, 128 );
+  grayAlpha.Set( 128, 128, 128, 128 );
+
+  KrBoxResource* boxRes;
+  boxRes = new KrBoxResource( "", BOUNDING_BOX, BOUNDING_BOX, &gray, 1, 0);
+  engine->Vault()->AddResource(boxRes);
+
+  KrBox *box = new KrBox(boxRes);
+  engine->Tree()->AddNode( 0, box);
+
+  createSims(particleRes, engine, &sims);
+  createPlayer(particleRes, engine, &player);
+
+  SDL_Event event;
+  bool done = false;
+
+  // Start timing!
+  SDL_SetTimer( TIMER_INTERVAL, TimerCallback );
+
+  while( !done && SDL_WaitEvent(&event) )
+    {
+      if ( event.type == SDL_QUIT )
+	break;
+
+      switch(event.type)
+	{
+	case SDL_KEYDOWN:
+	  {
+	    // Check the SDLKey values and change player's rotational speed
+	    switch (event.key.keysym.sym)
+	      {
+	      case SDLK_LEFT:
+		player.angularSpeed = -0.2;
+		break;
+	      case SDLK_RIGHT:
+		player.angularSpeed = 0.2;
+		break;
+	      case SDLK_UP:
+		player.forwardSpeed = SPEED;
+		break;
+	      case SDLK_DOWN:
+		player.forwardSpeed = -SPEED;
+		break;
+	      case SDLK_q:
+		done = true;
+	      default:
+		break;
+	      }
+	  }
+	  break;
+
+	case SDL_KEYUP:
+	  {
+	    switch (event.key.keysym.sym)
+	      {
+	      case SDLK_LEFT:
+		if (player.angularSpeed < 0)
+		  player.angularSpeed = 0;
+		break;
+	      case SDLK_RIGHT:
+		if (player.angularSpeed > 0)
+		  player.angularSpeed = 0;
+		break;
+	      case SDLK_UP:
+		if (player.forwardSpeed > 0)
+		  player.forwardSpeed = 0;
+		break;
+	      case SDLK_DOWN:
+		if (player.forwardSpeed < 0)
+		  player.forwardSpeed = 0;
+	      default:
+		break;
+	      }
+	  }
+	  break;
+
+	case SDL_TIMER_EVENT:
+	  {
+	    // Update the player's position
+	    player.angle += player.angularSpeed;
+	    player.xAdj = cos(player.angle) * player.forwardSpeed;
+	    player.yAdj = sin(player.angle) * player.forwardSpeed;
+	    player.xShadowAdj = cos(player.angle) * SHADOW_DISTANCE;
+	    player.yShadowAdj = sin(player.angle) * SHADOW_DISTANCE;
+	    player.x = player.x + player.xAdj;
+	    player.y = player.y + player.yAdj;
+	    if (player.x < 0)
+	      player.x = 0;
+	    if (player.y < 0)
+	      player.y = 0;
+	    if (player.x > SCREENX)
+	      player.x = SCREENX;
+	    if (player.y > SCREENY)
+	      player.y = SCREENY;
+	    player.particle->SetPos( (int) player.x, (int) player.y);
+	    player.shadow->SetPos( (int) (player.x - player.xShadowAdj),
+				   (int) (player.y - player.yShadowAdj));
+
+	    // Make the bounding box follow the player
+	    int boxAdj = BOUNDING_BOX / 2;
+	    box->SetPos( (int) player.x - boxAdj, (int) player.y - boxAdj);
+
+	    // Walk the list and move the particles
+	    GlCircleListIterator< Sim > it( sims );
+	    for( it.Begin(); !it.Done(); it.Next() )
+	      {
+		KrSprite* particle = it.Current().particle;
+
+		// This particle stays on the stage. So
+		// move it based on speed.
+		// turn left or right
+		double turnFactor;
+		if (random.Rand(2) == 0)
+		  turnFactor = 1.0;
+		else
+		  turnFactor = -1.0;
+
+		it.Current().angle = it.Current().angle + 
+		  turnFactor * 0.2;
+		it.Current().xAdj = cos(it.Current().angle) * SPEED;
+		it.Current().yAdj = sin(it.Current().angle) * SPEED;
+		it.Current().x = it.Current().x + it.Current().xAdj;
+		it.Current().y = it.Current().y + it.Current().yAdj;
+		if (it.Current().x < 0)
+		  it.Current().x = 0;
+		if (it.Current().y < 0)
+		  it.Current().y = 0;
+		if (it.Current().x > SCREENX)
+		  it.Current().x = SCREENX;
+		if (it.Current().y > SCREENY)
+		  it.Current().y = SCREENY;
+		particle->SetPos( (int) it.Current().x,
+				  (int) it.Current().y );
+	      }
+
+	    engine->Draw();
+	  }
+	  break;
+
+	default:
+	  break;
+	}
+
+    }
+
+  delete engine;
+
+  SDL_Quit();	
+  return 0;
+}
+
