@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include "mpi.h"
+#include "../code/sim.hh"
 
 #define MAX_ROUNDS 100
 #define METRIC_FOR_LOAD_BALANCING 1
@@ -21,16 +22,6 @@ struct bounding_box
 	int x1,y1;	/*** x1 < x2 ;; y1 < y2 ***/
 	int x2,y2;
 };
-
-int get_pos_x()
-{
-	return 1;
-}
-
-int get_pos_y()
-{
-	return 1;
-}
 
 void regulate(struct bounding_box *b)
 {
@@ -158,9 +149,10 @@ int find_distance(int x1,int y1,int x2,int y2)
 	return sqrt((x1-x2)*(x1-x2) + (y1-y2)*(y1-y2));
 }
 
-void sort_descending(int *dist,int n)
+void sort_descending(int *dist,Sim **sarray,int n)
 {
 	int i,j,temp;
+	Sim *stemp;
 
 	for(i=0;i<n-1;i++)
 	{
@@ -169,14 +161,38 @@ void sort_descending(int *dist,int n)
 			if(dist[j] < dist[j+1])
 			{
 				temp = dist[j];
+				stemp = sarray[j];
 				dist[j] = dist[j+1];
+				sarray[j] = sarray[j+1];
 				dist[j+1] = temp;
+				sarray[j+1] = stemp;
 			}
 		}
 	}
 	
 	return;
 }
+
+int find_nearest_player(int x,int y,int me,int *px,int *py,int n)
+{
+	int i,d,min,index;
+	
+	for(i=0;i<n;i++)
+	{
+		if(i==me)
+			continue;
+		d=find_distance(x,y,px[i],py[i]);
+		if(i==0)
+			min=d;
+		if(d<min)
+		{
+			min=d;
+			index=i;
+		}
+	}
+	return index;
+}
+
 
 main(int argc, char *argv[])
 {
@@ -194,6 +210,7 @@ main(int argc, char *argv[])
 						      			  This is an inherent capability of the player ****/
 	struct bounding_box mybox;		/**** 2 coordinate pairs describing bounding box ****/
 	struct bounding_box *bregions;	/**** Bounding box specs of other players ****/
+	SimLink *simlist;				/**** Linked list of sims ****/
 	int sim_count;					/**** Number of sims owned ****/
 	int *simcount;					/**** Sim counts of all players
 										  Above option needed only for centralized case ****/
@@ -202,11 +219,11 @@ main(int argc, char *argv[])
 	int position_y;					/**** Y-coordinate of player in space ****/
 	int *positionx;					/**** X-coordinates of other players ****/
 	int *positiony;					/**** Y-coordinates of other players ****/
-
+	
 	
 	FILE *pt;
 	char myrank[25];
-	int i;
+	int i,j,k;
 	int x,y;
 	int *dist;
 	int my_box[4];
@@ -214,6 +231,7 @@ main(int argc, char *argv[])
 	int *mask;						/**** Temporary scratchpad ****/
 	char temp[]="local_box_data.";
 	char query[30],answer[30];
+	Sim *simarray[500];
 	MPI_Status status;
 	MPI_Request req;
 	
@@ -232,6 +250,9 @@ main(int argc, char *argv[])
 	fscanf(pt,"%d",&sim_count);
 	dist=(int *)malloc(sim_count*sizeof(int));
 	
+	for(i=0;i<sim_count;i++)
+		simarray[i]=simlist->pop_front();
+		
 	if(CENTRALIZED == 1)
 	{
 		simcount=(int *)malloc(p*sizeof(int));
@@ -336,8 +357,18 @@ main(int argc, char *argv[])
 	{
 		/**** Lock step function -- SIM CALCULATIONS ****/
 		for(i=0; i < sim_count; i++)
+		{
 			calc_sim();   /***   GET THIS FROM SHANE  ***/
-
+			position_x = calc_player_pos_x();
+			position_y = calc_player_pos_y();
+			positionx[my_rank]=position_x;
+			positiony[my_rank]=position_y;
+			for(i=0;i<p;i++)
+			{
+				MPI_Bcast(positionx[i],1,MPI_INT,i,MPI_COMM_WORLD);
+				MPI_Bcast(positiony[i],1,MPI_INT,i,MPI_COMM_WORLD);
+			}
+		}
 
 		/* HERE SPECIFIC POLICY STARTS;
 		 	* TO IMPLEMENT DIFFERENT LOAD BALANCING POLICIES,
@@ -353,12 +384,12 @@ main(int argc, char *argv[])
 		
 			for(i=0; i < sim_count; i++)
 			{
-				x = get_pos_x();  /* Get these from SHANE */
-				y = get_pos_y();
+				x = simarray[i]->get_x();
+				y = simarray[i]->get_y();
 				dist[i] = find_distance(position_x,position_y,x,y);
 			}
 
-			sort_descending(dist,sim_count);
+			sort_descending(dist,simarray,sim_count);
 
 			for(i=0;i<p;i++)
 				if(my_rank == i)
@@ -368,28 +399,20 @@ main(int argc, char *argv[])
 		
 			i = sim_count-capacity_limit;
 		
-			/* Try to push a sim to another player.
-		 	 * If push fails, try the next sim with
-		 	 * another player, and so on for each
-		 	 * excess sim owned by the player.
-		 	 */
-	
 			// POTENTIAL STRATEGY -- Send messages to all other
 			// processes. Make everyone recv a message from
 			// all other processes. The processes with which
-			// oen is parleying get the actual requests, and
+			// one is parleying get the actual requests, and
 			// the others get only blank messages. From then on
 			// communication goes on only between interested
 			// parties, who have found out each others' identities.
-			while(i > 0)
+			for(j=0;j<i;j++)
 			{
-				target=find_nearest_player(get_pos_x(),get_pos_y(),mask,positionx,positiony,p);
+				target=find_nearest_player(simarray[j]->get_x(),simarray[j]->get_y(),my_rank,positionx,positiony,p);
 				//parley(target);
 				MPI_Isend("TAKE",5,MPI_CHAR,target,tag,MPI_COMM_WORLD,&req);
-				
-				i--;
 			}
-			MPI_Irecv(query,
+			MPI_Irecv(query,);
 		}
 	}
 
