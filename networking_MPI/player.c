@@ -221,6 +221,14 @@ int count(int *target,int num,int id)
 	return counter;
 }
 
+int not_increases(struct bounding_box *b,double x,double y,Sim *sarr)
+{
+	// Check if sim is further than the furthest sim currently in sarr.
+	// If yes, decline this.
+	// If no, accept.
+	if()
+}
+
 
 
 main(int argc, char *argv[])
@@ -674,11 +682,15 @@ main(int argc, char *argv[])
 		
 		double *temp_sim_index;
 		int tcount=0;
+		int accept_count=0;
+		int *accept_list;
 		int *sim_mask;
 		double oldx = position_x
 		double oldy = position_y;
 		double *recv_buf;
+		struct bounding_box temp_box;
 		recv_buf=(double*)malloc(1000*sizeof(double));
+		accept_list=(double*)malloc(1000*sizeof(double));
 		temp_sim_index=(double *)malloc(2*sim_count*sizeof(double));
 		sim_mask=(int *)malloc(sim_count*sizeof(int));
 		
@@ -760,7 +772,9 @@ main(int argc, char *argv[])
 			}
 			MPI_Isend(temp_sim_index,tcount,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&req[i]);
 		}
-	
+
+		MPI_Barrier(MPI_COMM_WORLD);
+		
 		// Now receive the sims
 		for(i=0;i<p;i++)
 		{
@@ -768,35 +782,22 @@ main(int argc, char *argv[])
 				continue;
 			// Use blocking send because packets will already have been sent out anyway,
 			// assuming all processes are still alive
-			MPI_Recv(recv_buf,1000,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&rep[i]);
-		}
-		
-		while(1)
-		{
-			for(j=0;j<p;j++)
+			temp_box=mybox;
+			MPI_Recv(recv_buf,1000,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&status[i]);
+			MPI_Get_count(&status[i],MPI_DOUBLE,&count);
+			accept_count=0;
+			if(!(count==1 && recv_buf[0]==-1))
 			{
-				if(j==my_rank)
-					continue;
-				MPI_Test(&rep[j],&flag[j],&status[j]);
-				if(flag[j]==0)
-					wait_flag=0;
-				else
-					wait_flag=1;
-			}
-			if(wait_flag==1)
-			{
-				for(i=0;i<p;i++)
+				for(j=0;j<count;j=j+2)
 				{
-					MPI_Get_count(&status[j],MPI_DOUBLE,&count);
-					if(count==1 && recv_buf[0]==-1)
-						continue;
-					// otherwise process the obtained sim data
-					// and decide whether to accept them or not
+					if(not_increases(&temp_box,recv_buf[j],recv_buf[j+1]))
+						accept_list[accept_count++]=j/2;
 				}
-				break;
 			}
+			MPI_Isend(accept_list,accept_count,MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
 		}
-			// Semaphore Ends here
+	
+		MPI_Barrier(MPI_COMM_WORLD);
 		
 	  }
 
