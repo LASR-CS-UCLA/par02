@@ -38,6 +38,8 @@ class Sim
 
     void         update();
 
+    void         finalize_update();
+
                  Sim(double pos_x_, double pos_y_,
 		     KrSpriteResource* particleRes, KrEngine* engine_);
                  Sim(double pos_x_, double pos_y_, double head_theta_, 
@@ -56,9 +58,9 @@ class Sim
 
     KrEngine*    engine;
 
-    double       pos_x;
-    double       pos_y; 
-    double       head_theta;
+    double       pos_x, temp_pos_x;
+    double       pos_y, temp_pos_y; 
+    double       head_theta, temp_head_theta;
 
     double       vel_s;
 

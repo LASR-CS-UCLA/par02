@@ -186,6 +186,9 @@ Sim::Sim(const Sim* sim_,
       shadow = new KrSprite( particleRes );
       shadow->SetPos((int) pos_x-(int)SHADOW_DISTANCE, 
 		     (int) pos_y-(int)SHADOW_DISTANCE );
+
+      particle->SetScale(1.25, 1.25);
+      shadow->SetScale(1.25, 1.25);
       
       engine->Tree()->AddNode( 0, particle );
       engine->Tree()->AddNode( 0, shadow );
@@ -242,6 +245,10 @@ void Sim::update()
     bool rand_move = false;
     bool neighsims = true;
 
+    temp_pos_x = pos_x;
+    temp_pos_y = pos_y;
+    temp_head_theta = head_theta;
+
     //    cout << "calling update " << endl;
     if(neighbor_sims->isEmpty())
       {
@@ -261,17 +268,20 @@ void Sim::update()
       //      cout << this << " neighbors 1" << neighbor_sims->getcount() << endl;
       if( tempdist <= (SPRITE_WIDTH/2+WIDTH_BUFFER))
 	{
-	  //	  vel_s *= (SPRITE_WIDTH/2.0+WIDTH_BUFFER - tempdist)
-	  //  /(SPRITE_WIDTH/2.0+WIDTH_BUFFER);
-	  head_theta += M_PI;
+	  vel_s *= (SPRITE_WIDTH/2.0+WIDTH_BUFFER - tempdist + 4)
+	    /(SPRITE_WIDTH/2.0+WIDTH_BUFFER);
+	  temp_head_theta = tempsim->head_theta;
+	  temp_pos_x += vel_s * cos(temp_head_theta);
+	  temp_pos_y += vel_s * sin(temp_head_theta);
 	  if (tempdist <= (SPRITE_WIDTH/2.0 + 0.5))
 	    if (it_flag)
 	      it_flag = false;
 	    else if (tempsim->is_it())
 	      {
 		it_flag = true;
-		vel_s = -2;
+		vel_s = 0;
 	      }
+	  return;
 	}
 
 	tempaffect = pos_x-tempsim->pos_x;
@@ -326,38 +336,49 @@ void Sim::update()
       temptheta = 0.2;
 
     if ((affect_x*v_y+affect_y*v_x) > 0)
-      head_theta += temptheta;
+      temp_head_theta += temptheta;
     else
-      head_theta -= temptheta;
+      temp_head_theta -= temptheta;
 
     if (vel_s < MAX_VEL)
       vel_s += ACCELERATION;
 
-    pos_x += vel_s * cos(head_theta);
-    pos_y += vel_s * sin(head_theta);
+    temp_pos_x += vel_s * cos(temp_head_theta);
+    temp_pos_y += vel_s * sin(temp_head_theta);
 
-    if (pos_x < 0) {
-      pos_x = abs(pos_x);
-      head_theta = -(head_theta+M_PI);
-    }
-    else if (pos_x > SCREEN_SIZE_X ) {
-      pos_x = SCREEN_SIZE_X*2 - pos_x;
-      head_theta = -(head_theta+M_PI);
-    }
-    if (pos_y < 0) {
-      pos_y = abs(pos_y);
-      head_theta = -head_theta;
-    }
-    else if (pos_y > SCREEN_SIZE_Y ) {
-      pos_y = SCREEN_SIZE_Y*2 - pos_y;
-      head_theta = -head_theta;
-    }
-
-    particle->SetPos( (int) pos_x, (int) pos_y );
-    shadow->SetPos( (int) (pos_x - (SHADOW_DISTANCE * cos(head_theta))),
-    		    (int) (pos_y - (SHADOW_DISTANCE * sin(head_theta))) );
+    return;
 
   }
+
+void Sim::finalize_update() {
+  pos_x = temp_pos_x;
+  pos_y = temp_pos_y;
+  head_theta = temp_head_theta;
+  
+  if (pos_x < 0) {
+    pos_x = abs(pos_x);
+    head_theta = -(head_theta+M_PI);
+  }
+  else if (pos_x > SCREEN_SIZE_X ) {
+    pos_x = SCREEN_SIZE_X*2 - pos_x;
+    head_theta = -(head_theta+M_PI);
+    }
+  if (pos_y < 0) {
+    pos_y = abs(pos_y);
+    head_theta = -head_theta;
+  }
+  else if (pos_y > SCREEN_SIZE_Y ) {
+    pos_y = SCREEN_SIZE_Y*2 - pos_y;
+    head_theta = -head_theta;
+  }
+  
+  particle->SetPos( (int) pos_x, (int) pos_y );
+  shadow->SetPos( (int) (pos_x - (SHADOW_DISTANCE * cos(head_theta))),
+		  (int) (pos_y - (SHADOW_DISTANCE * sin(head_theta))) );
+  return;
+}
+
+
 
 SimLink::SimLink(void) {
   sim = NULL; next = NULL; simcount=0; 

@@ -443,6 +443,12 @@ int main( int argc, char *argv[] )
 		*/
 		sims[j]->update();
 	      }
+
+	    for (int j=0; j<numsims; j++)
+	      {
+
+		sims[j]->finalize_update();
+	      }
 	    
 	    engine->Draw();
 	  }
