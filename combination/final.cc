@@ -591,6 +591,8 @@ int main( int argc, char *argv[] )
 	MPI_Comm_rank(MPI_COMM_WORLD,&my_rank);
 	MPI_Comm_size(MPI_COMM_WORLD,&p);
 
+	if(my_rank>=1)
+		system("export DISPLAY=\"131.179.192.91:0.0\"");
 	stype[0]=MPI_DOUBLE;
 	stype[1]=MPI_DOUBLE;
 	stype[2]=MPI_DOUBLE;
@@ -703,7 +705,7 @@ int main( int argc, char *argv[] )
   grayAlpha.Set( 128, 128, 128, 128 );
 
   Sim** sims;
-  sims = new Sim*[numsims];
+  sims = new Sim*[4*numsims]; // Just to make the array limits safe
 
   int v_x, v_y;
 
@@ -1054,6 +1056,7 @@ int main( int argc, char *argv[] )
 	
 		/*for(i=0;i<sim_count;i++)
 			simarray[i]->update();*/
+		
 		position_x = player.x;
 		position_y = player.y;
 		positionx[my_rank]=position_x;
@@ -1357,6 +1360,7 @@ int main( int argc, char *argv[] )
 				printf("Y : %f\n",simarray[j]->get_y());
 			}
 		}
+		numsims=sim_count;
 	  }
 	  
 	  if(METRIC_FOR_LOAD_BALANCING == 2)    /**** Bounding Box ****/
@@ -1667,6 +1671,7 @@ int main( int argc, char *argv[] )
 		free(recv_acc);
 	  
 		recompute(&mybox,simarray,sim_count);
+		numsims=sim_count;
 	  }
 
 
