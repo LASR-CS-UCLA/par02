@@ -36,6 +36,23 @@ struct bounding_box
 	double x2,y2;
 };
 
+// Dummy functions
+void calc_sim()
+{
+	return;
+}
+
+double calc_player_pos_x()
+{
+	return 0.0;
+}
+
+double calc_player_pos_y()
+{
+	return 0.0;
+}
+// End of dummy functions
+
 void regulate(struct bounding_box *b)
 {
 	double temp;
@@ -424,7 +441,7 @@ main(int argc, char *argv[])
 		for(i=0;i<p;i++)
 		{
 			make_bounding_box(&bregions[i],regions[i]);
-			regulate(bregions[i]);
+			regulate(&bregions[i]);
 		}
 	}
 
@@ -535,7 +552,7 @@ main(int argc, char *argv[])
 							else
 							{
 								MPI_Isend(&query[j],1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
-								temp_sount+=query[j];
+								temp_scount+=query[j];
 								mask[j]=query[j];
 							}
 						}
@@ -605,7 +622,7 @@ main(int argc, char *argv[])
 					
 					for(j=0;j<i;j++)
 					{
-							if(count[target[j]] < rep[target[j]])
+							if(count[target[j]] < query[target[j]])
 							{
 								mysim_sent.pos_x=simarray[j]->get_x();
 								mysim_sent.pos_y=simarray[j]->get_y();
@@ -736,12 +753,12 @@ main(int argc, char *argv[])
 		int *sim_mask;
 		int *recv_acc;
 		int ncount;
-		double oldx = position_x
+		double oldx = position_x;
 		double oldy = position_y;
 		double *recv_buf;
 		struct bounding_box temp_box;
-		recv_buf=(double*)malloc(1000*sizeof(double));
-		accept_list=(double*)malloc(1000*sizeof(double));
+		recv_buf=(double *)malloc(1000*sizeof(double));
+		accept_list=(int *)malloc(1000*sizeof(int));
 		temp_sim_index=(double *)malloc(2*sim_count*sizeof(double));
 		sim_mask=(int *)malloc(sim_count*sizeof(int));
 		recv_acc=(int *)malloc(sim_count*sizeof(int));
@@ -776,7 +793,7 @@ main(int argc, char *argv[])
 			for(i=0;i<p;i++)
 			{
 				make_bounding_box(&bregions[i],regions[i]);
-				regulate(bregions[i]);
+				regulate(&bregions[i]);
 			}
 		}
 
