@@ -80,10 +80,8 @@ Sim::Sim(double pos_x_,
     pos_x = pos_x_;
     pos_y = pos_y_;
 
-    cout << "Placing sim at (" << pos_x << ", " << pos_y << ")" << endl;
-
     head_theta = random.Rand( MAX_RGB_VALUE ) * 2.0 * M_PI / MAX_RGB_VALUE;
-
+ 
     particle = new KrSprite( particleRes );
     particle->SetPos((int) pos_x, (int) pos_y );
     shadow = new KrSprite( particleRes );
@@ -139,8 +137,6 @@ Sim::Sim(double pos_x_,
     neighbor_sims = new SimLink();
     
     if(draw) {
-      cout << "adding sim with R = " << colorR << " G = " << colorG
-	   << " B = " << colorB << endl;
       particle = new KrSprite( particleRes );
       particle->SetPos((int) pos_x,(int) pos_y );
       shadow = new KrSprite( particleRes );
@@ -187,12 +183,12 @@ Sim::Sim(const Sim* sim_,
     if(draw) {
       particle = new KrSprite( particleRes );
       particle->SetPos((int) pos_x,(int) pos_y );
-      //      shadow = new KrSprite( particleRes );
-      //      shadow->SetPos((int) pos_x-(int)SHADOW_DISTANCE, 
-      //		     (int) pos_y-(int)SHADOW_DISTANCE );
+      shadow = new KrSprite( particleRes );
+      shadow->SetPos((int) pos_x-(int)SHADOW_DISTANCE, 
+		     (int) pos_y-(int)SHADOW_DISTANCE );
       
       engine->Tree()->AddNode( 0, particle );
-      //      engine->Tree()->AddNode( 0, shadow );
+      engine->Tree()->AddNode( 0, shadow );
       
       colorXForm.SetRed( colorR , 0 );
       colorXForm.SetGreen( colorG , 0 );
@@ -204,7 +200,7 @@ Sim::Sim(const Sim* sim_,
       shadowXForm.SetGreen( 0, 0 );
       shadowXForm.SetBlue( 0, 0 );
 
-      //      shadow->SetColor( shadowXForm );
+      shadow->SetColor( shadowXForm );
     }
   }
 
@@ -212,8 +208,6 @@ Sim::~Sim()
   {
     if (draws)
     engine->Tree()->DeleteNode( particle );
-    cout << "killing sim with R = " << colorR << " G = " << colorG
-	 << " B = " << colorB << endl;
   }
 
 double Sim::distance(Sim* neighbor)
@@ -248,90 +242,93 @@ void Sim::update()
     bool rand_move = false;
     bool neighsims = true;
 
-    cout << "moving from (" << pos_x << ", "<< pos_y << ")" << endl;
-
-    srand( time (NULL));
-
+    //    cout << "calling update " << endl;
     if(neighbor_sims->isEmpty())
       {
-	if (rand() <= (RAND_MAX/4))
+	//	cout << "neighbors empty " << endl;
+	//	if (rand() <= (RAND_MAX/4))
 	  rand_move = true;
 	neighsims = false;
 	tempaffect = 0;
       }
 
     while(!(neighbor_sims->isEmpty()))
-      {	tempsim = neighbor_sims->front();
+      {	tempsim = neighbor_sims->pop_front();
 
       tempdist = distance(tempsim);
-
-	if( tempdist <= (SPRITE_WIDTH/2+WIDTH_BUFFER))
-	    {
-	      vel_s *= (SPRITE_WIDTH/2.0+WIDTH_BUFFER - tempdist)
-		/(SPRITE_WIDTH/2.0+WIDTH_BUFFER);
-	      if (tempdist <= (SPRITE_WIDTH/2.0 + 0.5))
-		if (it_flag)
-		  it_flag = false;
-		else if (tempsim->is_it())
-		  {
-		    it_flag = true;
-		    vel_s = -2;
-		  }
-	    }
-
+      
+      //      cout << "distance = " << tempdist << endl << endl;
+      //      cout << this << " neighbors 1" << neighbor_sims->getcount() << endl;
+      if( tempdist <= (SPRITE_WIDTH/2+WIDTH_BUFFER))
+	{
+	  //	  vel_s *= (SPRITE_WIDTH/2.0+WIDTH_BUFFER - tempdist)
+	  //  /(SPRITE_WIDTH/2.0+WIDTH_BUFFER);
+	  head_theta += M_PI;
+	  if (tempdist <= (SPRITE_WIDTH/2.0 + 0.5))
+	    if (it_flag)
+	      it_flag = false;
+	    else if (tempsim->is_it())
+	      {
+		it_flag = true;
+		vel_s = -2;
+	      }
+	}
 
 	tempaffect = pos_x-tempsim->pos_x;
-	if (tempaffect != 0)
-	affect_x += ATTRACTION*(SIGHT_RADIUS-abs((int) tempaffect))
-	  /SIGHT_RADIUS*(((int)tempaffect)/abs((int)tempaffect));
+	if ((int)tempaffect != 0)
+	  affect_x += (ATTRACTION*log(abs((int) tempaffect))/
+		       log((int)SIGHT_RADIUS))*
+	    (((int)tempaffect/abs((int)tempaffect)));
 
 	tempaffect = pos_y-tempsim->pos_y;
 
-	if (tempaffect != 0)
-        affect_y += ATTRACTION*(SIGHT_RADIUS-abs((int) tempaffect))
-	  /SIGHT_RADIUS*(((int)tempaffect)/abs((int)tempaffect));
+	if ((int)tempaffect != 0) {
+	  affect_y += (-1*ATTRACTION*log(abs((int) tempaffect))/
+		       log((int) SIGHT_RADIUS))*
+	    ((int) tempaffect/abs((int)tempaffect));
+	}
 
-	neighbor_sims->pop_front();
       }
     
     if (neighsims)
       {
 	// overloading tempx to mean the new desired x heading
 	
-	tempx = pos_x + affect_x;
+	affect_x += (rand() % 40 - 20);
 
-	cout << "tempx=" << tempx;
-	
 	// ditto tempy
 	
-	tempy = pos_y + affect_y;
-	cout << " tempy=" << tempy;
+	affect_y += (rand() % 40 - 20);
 	
-	if (!(v_x == 0 && v_y == 0 && affect_x == 0 && affect_y == 0))
+	if (!((v_x == 0 && v_y == 0) || (affect_x == 0 && affect_y == 0)))
 	temptheta = acos((affect_x*v_x + affect_y*v_y)
 			 /(sqrt(v_x*v_x+v_y*v_y)
 			   *sqrt(affect_x*affect_x+affect_y*affect_y)));
 	else
 	  temptheta = 0;
 
-	cout << " temptheta=" << temptheta << endl;
       }
 	
     if (rand_move)
       {
-	temptheta = M_PI/6;
-	affect_x = -1;
+	affect_x = (rand() % 60 - 30);
+	affect_y = (rand() % 60 - 30);
+
+	if (!((v_x == 0 && v_y == 0) || (affect_x == 0 && affect_y == 0)))
+	temptheta = acos((affect_x*v_x + affect_y*v_y)
+			 /(sqrt(v_x*v_x+v_y*v_y)
+			   *sqrt(affect_x*affect_x+affect_y*affect_y)));
+	else
+	  temptheta = 0;
       }
       
-    if (temptheta > (M_PI/6))
-      temptheta = M_PI/6;
+    if (temptheta > 0.2)
+      temptheta = 0.2;
 
     if ((affect_x*v_y+affect_y*v_x) > 0)
-      temptheta += head_theta;
+      head_theta += temptheta;
     else
-      temptheta -= head_theta;
-
-    head_theta = temptheta;
+      head_theta -= temptheta;
 
     if (vel_s < MAX_VEL)
       vel_s += ACCELERATION;
@@ -339,39 +336,68 @@ void Sim::update()
     pos_x += vel_s * cos(head_theta);
     pos_y += vel_s * sin(head_theta);
 
-    if (pos_x < 0)
-      pos_x = 0;
-    else if (pos_x > SCREEN_SIZE_X )
-      pos_x = SCREEN_SIZE_X;
-    if (pos_y < 0)
-      pos_y = 0;
-    else if (pos_y > SCREEN_SIZE_Y )
-      pos_y = SCREEN_SIZE_Y;
-
-    cout << "to (" << pos_x << ", " << pos_y << ")" << endl;
+    if (pos_x < 0) {
+      pos_x = abs(pos_x);
+      head_theta = -(head_theta+M_PI);
+    }
+    else if (pos_x > SCREEN_SIZE_X ) {
+      pos_x = SCREEN_SIZE_X*2 - pos_x;
+      head_theta = -(head_theta+M_PI);
+    }
+    if (pos_y < 0) {
+      pos_y = abs(pos_y);
+      head_theta = -head_theta;
+    }
+    else if (pos_y > SCREEN_SIZE_Y ) {
+      pos_y = SCREEN_SIZE_Y*2 - pos_y;
+      head_theta = -head_theta;
+    }
 
     particle->SetPos( (int) pos_x, (int) pos_y );
-//    shadow->SetPos( (int) (pos_x - (SHADOW_DISTANCE * cos(head_theta))),
-//		    (int) (pos_y - (SHADOW_DISTANCE * sin(head_theta))) );
+    shadow->SetPos( (int) (pos_x - (SHADOW_DISTANCE * cos(head_theta))),
+    		    (int) (pos_y - (SHADOW_DISTANCE * sin(head_theta))) );
 
   }
+
+SimLink::SimLink(void) {
+  sim = NULL; next = NULL; simcount=0; 
+} 
 
  bool SimLink::isEmpty(void) {
    return (sim == NULL);
  }
 
- void SimLink::push_back(Sim* sim_) { 
-   if (sim==NULL) {
-     sim=sim_; 
-   }
-   else { if (next==NULL) {
-     next = new SimLink();
-   }
-   next->push_back(sim_);
-   }
+ void SimLink::push_back(Sim* sim_) {
+   SimLink* trav;
+   trav = this;
+   while(trav->sim != NULL)
+     trav = trav->next;
+
+   trav->sim = sim_;
+
+   trav->next = new SimLink();
 
    simcount++;
  }
+
+/*cout << "i'm dying ";
+   
+   if (!sim) {
+     cout << "here1" << endl;
+     sim=sim_; 
+   }
+   else { if (!next) {
+     cout << "here2" << endl;
+     next = new SimLink();
+   }
+   next->push_back(sim_);
+   cout << "here3" << endl;
+   }
+
+   simcount++;
+
+ }
+*/
 
  Sim* SimLink::front(void) {
 
@@ -379,25 +405,24 @@ void Sim::update()
 
  }
 
- Sim* SimLink::pop_front(void) {
+Sim* SimLink::pop_front(void) {
 
    if (!isEmpty()) {
 
      simcount--;
 
-     Sim* tempsim;  
-     tempsim = sim; 
+     Sim* tempsim;
+     SimLink* trav;
+     trav = this;
      
-     if (next != NULL) {
-       sim = next->sim; 
-       if (sim == NULL)
-	 delete next;
-       else
-	 next->pop_front();
-     }
-     else
-       sim = NULL;
-     
+     while(trav->next->next != NULL)
+       trav = trav->next;
+
+     tempsim = trav->sim;
+     trav->sim = NULL;
+     delete trav->next;
+     trav->next = NULL;
+
      return tempsim;
 
    } else {

@@ -77,11 +77,13 @@ class SimLink
   {
   public:
 
-    SimLink(void) { sim = NULL; next = NULL; simcount=0; }
+    SimLink(void); 
     ~SimLink(void) {}
 
     bool isEmpty(void);
     void push_back(Sim* sim_);
+
+    int getcount() { return simcount; }
 
     Sim* front(void);
     Sim* pop_front(void);
@@ -91,6 +93,7 @@ class SimLink
     
     Sim* sim;
     SimLink* next;
+
 };
 
 

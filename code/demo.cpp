@@ -63,7 +63,8 @@ Uint32 TimerCallback(Uint32 interval)
 
 void createSims(KrSpriteResource* particleRes, 
 		KrEngine* engine, 
-		Sim** sims)
+		Sim** sims,
+		int numsims)
 {
   GlRandom random;
   double x;
@@ -73,7 +74,7 @@ void createSims(KrSpriteResource* particleRes,
   int g;
   int b;
   
-  for (int i=0; i<10; i++)
+  for (int i=0; i<numsims; i++)
     {
       /*
       int x, y;
@@ -114,8 +115,6 @@ void createSims(KrSpriteResource* particleRes,
       r = random.Rand( MAX_RGB_VALUE );
       g = random.Rand( MAX_RGB_VALUE );
       b = random.Rand( MAX_RGB_VALUE );
-      cout << "Placing sim at (" << x << ", " << y << ") with heading "
-	   << theta << endl;
       Sim* sim = new Sim( x, 
 			  y,
 			  theta,
@@ -140,8 +139,8 @@ void createPlayer(KrSpriteResource* particleRes,
 
   // The offsets are measured in pixels, and 
   // measured in the source tga file.
-  x = SCREENX / 2;	
-  y = SCREENY / 2;
+  x = SCREEN_SIZE_X / 2;	
+  y = SCREEN_SIZE_Y / 2;
 
   // Create the sim
   player->x = (double) x;
@@ -189,6 +188,25 @@ int main( int argc, char *argv[] )
   // A random number generator.
   GlRandom random;
 
+  int numsims;
+
+  if (argc != 2) {
+    return -1;
+  }
+  else {
+    numsims = atoi(argv[1]);
+    cout << numsims << endl;
+  }
+
+  srand( time ( NULL ) );
+
+  bool coast = false;
+  bool speedup = false;
+  bool slowdown = false;
+  bool it_flag = false;
+  bool a_key = true;
+
+
   SDL_Surface* screen;
 
   const SDL_version* sdlVersion = SDL_Linked_Version();
@@ -205,7 +223,7 @@ int main( int argc, char *argv[] )
   }
 
   /* Create a display for the image */
-  screen = SDL_SetVideoMode( SCREENX, SCREENY, 0, SDL_SWSURFACE );
+  screen = SDL_SetVideoMode( SCREEN_SIZE_X, SCREEN_SIZE_Y, 0, SDL_SWSURFACE );
   if ( screen == NULL ) {
     exit(3);
   }
@@ -232,7 +250,7 @@ int main( int argc, char *argv[] )
   grayAlpha.Set( 128, 128, 128, 128 );
 
   Sim** sims;
-  sims = new Sim*[10];
+  sims = new Sim*[numsims];
 
   KrBoxResource* boxRes;
   boxRes = new KrBoxResource( "", BOUNDING_BOX, BOUNDING_BOX, &gray, 1, 0);
@@ -242,7 +260,7 @@ int main( int argc, char *argv[] )
   engine->Tree()->AddNode( 0, box);
 
   createPlayer(particleRes, engine, &player);
-  createSims(particleRes, engine, sims);
+  createSims(particleRes, engine, sims, numsims);
 
   SDL_Event event;
   bool done = false;
@@ -269,13 +287,22 @@ int main( int argc, char *argv[] )
 		player.angularSpeed = 0.2;
 		break;
 	      case SDLK_UP:
-		player.forwardSpeed = SPEED;
+		speedup = true;
+		slowdown = false;
+		coast = false;
 		break;
 	      case SDLK_DOWN:
-		player.forwardSpeed = -SPEED;
+		speedup = false;
+		slowdown = true;
+		coast = false;
 		break;
 	      case SDLK_q:
 		done = true;
+		break;
+	      case SDLK_a:
+		a_key = false;
+		break;
+
 	      default:
 		break;
 	      }
@@ -295,12 +322,17 @@ int main( int argc, char *argv[] )
 		  player.angularSpeed = 0;
 		break;
 	      case SDLK_UP:
-		if (player.forwardSpeed > 0)
-		  player.forwardSpeed = 0;
+	        coast = true;
+		speedup = false;
+		slowdown = false;
 		break;
 	      case SDLK_DOWN:
-		if (player.forwardSpeed < 0)
-		  player.forwardSpeed = 0;
+		coast = true;
+		speedup = false;
+		slowdown = false;
+		break;
+	      case SDLK_a:
+		a_key = true;
 	      default:
 		break;
 	      }
@@ -314,16 +346,43 @@ int main( int argc, char *argv[] )
 			  player.forwardSpeed, player.it_flag,
 			  0, 0, 0, particleRes, engine, false);
 
-	    for(int j=0; j<10; j++) {
-	      if (playerSim.distance(sims[j])<400)
+	    // checking for neighbors
+	    if(a_key)
+	    for(int j=0; j<numsims; j++) {
+	      if (playerSim.distance(sims[j])<SIGHT_RADIUS)
 		  sims[j]->add_neighbor(&playerSim);
-	      for(int k=9; k>j; k--)
-		if (sims[k]->distance(sims[j])<400) {
+	      for(int k=(numsims-1); k>j; k--)
+		if (sims[k]->distance(sims[j])<SIGHT_RADIUS) {
 		  sims[k]->add_neighbor(sims[j]);
 		  sims[j]->add_neighbor(sims[k]);
 		}
+	      
 	    }
 		  
+	    if(coast) {
+	      player.forwardSpeed -= ACCELERATION/3;
+	      if (player.forwardSpeed<0) {
+		player.forwardSpeed = 0;
+		coast = false;
+	      }
+	    }
+
+	    if(speedup) {
+	      player.forwardSpeed += ACCELERATION;
+	      if (player.forwardSpeed > MAX_VEL) {
+		player.forwardSpeed = MAX_VEL;
+		speedup = false;
+	      }
+	    }
+
+	    if(slowdown) {
+	      player.forwardSpeed -= ACCELERATION;
+	      if (player.forwardSpeed < 0) {
+		player.forwardSpeed = 0;
+		slowdown = false;
+	      }
+	    }
+
 	    // Update the player's position
 	    player.angle += player.angularSpeed;
 	    player.xAdj = cos(player.angle) * player.forwardSpeed;
@@ -336,10 +395,10 @@ int main( int argc, char *argv[] )
 	      player.x = 0;
 	    if (player.y < 0)
 	      player.y = 0;
-	    if (player.x > SCREENX)
-	      player.x = SCREENX;
-	    if (player.y > SCREENY)
-	      player.y = SCREENY;
+	    if (player.x > SCREEN_SIZE_X)
+	      player.x = SCREEN_SIZE_X;
+	    if (player.y > SCREEN_SIZE_Y)
+	      player.y = SCREEN_SIZE_Y;
 	    player.particle->SetPos( (int) player.x, (int) player.y);
 	    player.shadow->SetPos( (int) (player.x - player.xShadowAdj),
 				   (int) (player.y - player.yShadowAdj));
@@ -351,7 +410,7 @@ int main( int argc, char *argv[] )
 	    // Walk the list and move the particles
 	    //	    GlCircleListIterator< Sim > it( sims );
 	    //	    for( it.Begin(); !it.Done(); it.Next() )
-	    for (int j=0; j<10; j++)
+	    for (int j=0; j<numsims; j++)
 	      {
 		/*
 		KrSprite* particle = it.Current().particle;
@@ -382,12 +441,9 @@ int main( int argc, char *argv[] )
 		particle->SetPos( (int) it.Current().x,
 				  (int) it.Current().y );
 		*/
-		cout << "Updating sim " << j << endl;
 		sims[j]->update();
-		sims[j]->get_particle()->SetPos( (int) sims[j]->get_x(),
-						 (int) sims[j]->get_y() );
 	      }
-
+	    
 	    engine->Draw();
 	  }
 	  break;
