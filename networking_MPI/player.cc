@@ -284,7 +284,7 @@ main(int argc, char *argv[])
 	int sim_count;					/**** Number of sims owned ****/
 	int *simcount;					/**** Sim counts of all players
 										  Above option needed only for centralized case ****/
-	int capacity_limit;				/**** Maximum number of sims that the player is able to handle ****/
+	int capacity_limit = 500;			/**** Maximum number of sims that the player is able to handle ****/
 	double position_x;					/**** X-coordinate of player in space ****/
 	double position_y;					/**** Y-coordinate of player in space ****/
 	double *positionx;					/**** X-coordinates of other players ****/
@@ -306,6 +306,7 @@ main(int argc, char *argv[])
 	int *target;
 	int *flag;
 	char temp[]="local_box_data.";
+	char temp_str[10];
 	
 	my_sim mysim_sent;
 	my_sim *mysim_recv;
@@ -395,8 +396,10 @@ main(int argc, char *argv[])
 	
 	if(METRIC_FOR_LOAD_BALANCING == 1)
 	{
-		fscanf(pt,"%f",&position_x);
-		fscanf(pt,"%f",&position_y);
+		fscanf(pt,"%s",temp_str);
+		position_x=atof(temp_str);
+		fscanf(pt,"%s",temp_str);
+		position_y=atof(temp_str);
 		positionx[my_rank]=position_x;
 		positiony[my_rank]=position_y;
 		for(i=0;i<p;i++)
@@ -415,15 +418,21 @@ main(int argc, char *argv[])
 		for(i=0;i<p;i++)
 			regions[i]=(double *)malloc(4*sizeof(double));
 	
-		fscanf(pt,"%f",&position_x);
-		fscanf(pt,"%f",&position_y);
+		fscanf(pt,"%s",temp_str);
+		position_x=atof(temp_str);
+		fscanf(pt,"%s",temp_str);
+		position_y=atof(temp_str);
 		positionx[my_rank]=position_x;
 		positiony[my_rank]=position_y;
 		
-		fscanf(pt,"%f",&my_box[0]);
-		fscanf(pt,"%f",&my_box[1]);
-		fscanf(pt,"%f",&my_box[2]);
-		fscanf(pt,"%f",&my_box[3]);
+		fscanf(pt,"%s",temp_str);
+		my_box[0]=atof(temp_str);
+		fscanf(pt,"%s",temp_str);
+		my_box[1]=atof(temp_str);
+		fscanf(pt,"%s",temp_str);
+		my_box[2]=atof(temp_str);
+		fscanf(pt,"%s",temp_str);
+		my_box[3]=atof(temp_str);
 		make_bounding_box(&mybox,my_box);
 	
 		regions[my_rank][0]=my_box[0];
@@ -456,20 +465,21 @@ main(int argc, char *argv[])
 	  if(METRIC_FOR_LOAD_BALANCING == 1)
 	  {
 		/**** Lock step function -- SIM CALCULATIONS ****/
-		for(i=0; i < sim_count; i++)
+	
+		for(i=0;i<sim_count;i++)
+			simarray[i]->update();   /***   GET THIS FROM SHANE  ***/
+		position_x = calc_player_pos_x();
+		position_y = calc_player_pos_y();
+		positionx[my_rank]=position_x;
+		positiony[my_rank]=position_y;
+		for(i=0;i<p;i++)
 		{
-			calc_sim();   /***   GET THIS FROM SHANE  ***/
-			position_x = calc_player_pos_x();
-			position_y = calc_player_pos_y();
-			positionx[my_rank]=position_x;
-			positiony[my_rank]=position_y;
-			for(i=0;i<p;i++)
-			{
-				MPI_Bcast(&positionx[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
-				MPI_Bcast(&positiony[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
-			}
+			MPI_Bcast(&positionx[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
+			MPI_Bcast(&positiony[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
 		}
 
+		printf("Reached till here\n");
+		
 		if(sim_count > capacity_limit)
 		{
 			/* Calculate distance of all sims from the player
@@ -767,35 +777,34 @@ main(int argc, char *argv[])
 		for(i=0;i<p;i++)
 			mask[i]=0;
 		
-		for(i=0; i < sim_count; i++)
+		for(i=0; i<sim_count;i++)
+			simarray[i]->update();   /***   GET THIS FROM SHANE  ***/
+		
+		position_x = calc_player_pos_x();
+		position_y = calc_player_pos_y();
+		positionx[my_rank]=position_x;
+		positiony[my_rank]=position_y;
+		my_box[0]=bregions[my_rank].x1=bregions[i].x1+position_x-oldx;
+		my_box[1]=bregions[my_rank].y1=bregions[i].y1+position_y-oldy;
+		my_box[2]=bregions[my_rank].x2=bregions[i].x2+position_x-oldx;
+		my_box[3]=bregions[my_rank].y2=bregions[i].y2+position_y-oldy;
+		make_bounding_box(&mybox,my_box);
+		regions[my_rank][0]=bregions[my_rank].x1;
+		regions[my_rank][1]=bregions[my_rank].y1;
+		regions[my_rank][2]=bregions[my_rank].x2;
+		regions[my_rank][3]=bregions[my_rank].y2;
+		for(i=0;i<p;i++)
 		{
-			calc_sim();   /***   GET THIS FROM SHANE  ***/
-			position_x = calc_player_pos_x();
-			position_y = calc_player_pos_y();
-			positionx[my_rank]=position_x;
-			positiony[my_rank]=position_y;
-			my_box[0]=bregions[my_rank].x1=bregions[i].x1+position_x-oldx;
-			my_box[1]=bregions[my_rank].y1=bregions[i].y1+position_y-oldy;
-			my_box[2]=bregions[my_rank].x2=bregions[i].x2+position_x-oldx;
-			my_box[3]=bregions[my_rank].y2=bregions[i].y2+position_y-oldy;
-			make_bounding_box(&mybox,my_box);
-			regions[my_rank][0]=bregions[my_rank].x1;
-			regions[my_rank][1]=bregions[my_rank].y1;
-			regions[my_rank][2]=bregions[my_rank].x2;
-			regions[my_rank][3]=bregions[my_rank].y2;
-			for(i=0;i<p;i++)
-			{
-				MPI_Bcast(&positionx[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
-				MPI_Bcast(&positiony[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
-				MPI_Bcast(regions[i],4,MPI_DOUBLE,i,MPI_COMM_WORLD);
-				if(CENTRALIZED == 1)
-					MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
-			}
-			for(i=0;i<p;i++)
-			{
-				make_bounding_box(&bregions[i],regions[i]);
-				regulate(&bregions[i]);
-			}
+			MPI_Bcast(&positionx[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
+			MPI_Bcast(&positiony[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
+			MPI_Bcast(regions[i],4,MPI_DOUBLE,i,MPI_COMM_WORLD);
+			if(CENTRALIZED == 1)
+				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
+		}
+		for(i=0;i<p;i++)
+		{
+			make_bounding_box(&bregions[i],regions[i]);
+			regulate(&bregions[i]);
 		}
 
 		// Start the protocol. First decide which sims to send to other players.
