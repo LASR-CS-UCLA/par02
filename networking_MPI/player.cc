@@ -6,7 +6,7 @@
 #include "../code/sim.cc"
 
 #define MAX_ROUNDS 1
-#define METRIC_FOR_LOAD_BALANCING 1
+#define METRIC_FOR_LOAD_BALANCING 2
 /* Metric for deciding what algorithm to use for load balancing
  * 1 -- Proximity Metric
  * 2 -- Bounding Box
@@ -405,10 +405,10 @@ int main(int argc, char *argv[])
 		test_sim=(Sim *)malloc(5*sizeof(Sim));
 		sim_count=5;
 		test_sim[0]=Sim(2.2,1.5,0.1,10.0,true,40,20,50,NULL,NULL,false);
-		test_sim[1]=Sim(1.24,6.5,1.9,20.0,false,80,10,32,NULL,NULL,false);
-		test_sim[2]=Sim(7.9,0.2,1.1,15.0,false,22,77,6,NULL,NULL,false);
-		test_sim[3]=Sim(3.56,32.1,0.54,5.3,false,63,44,99,NULL,NULL,false);
-		test_sim[4]=Sim(2.6,10.45,2.34,25.1,false,33,19,12,NULL,NULL,false);
+		test_sim[1]=Sim(3.8,3.8,1.9,20.0,false,80,10,32,NULL,NULL,false);
+		test_sim[2]=Sim(5.0,1.2,1.1,15.0,false,22,77,6,NULL,NULL,false);
+		test_sim[3]=Sim(3.56,2.2,0.54,5.3,false,63,44,99,NULL,NULL,false);
+		test_sim[4]=Sim(2.6,2.6,2.34,25.1,false,33,19,12,NULL,NULL,false);
 
 		simarray[0]=&test_sim[0];
 		simarray[1]=&test_sim[1];
@@ -420,7 +420,7 @@ int main(int argc, char *argv[])
 	{
 		test_sim=(Sim *)malloc(1*sizeof(Sim));
 		sim_count=1;
-		test_sim[0]=Sim(7.1,6.6,1.0,9.1,false,10,62,7,NULL,NULL,false);
+		test_sim[0]=Sim(6.1,5.6,1.0,9.1,false,10,62,7,NULL,NULL,false);
 
 		simarray[0]=&test_sim[0];
 	}
@@ -428,9 +428,9 @@ int main(int argc, char *argv[])
 	{
 		test_sim=(Sim *)malloc(3*sizeof(Sim));
 		sim_count=3;
-		test_sim[0]=Sim(2.6,5.1,0.5,81.0,false,74,12,43,NULL,NULL,false);
-		test_sim[1]=Sim(4.32,10.4,3.1,2.3,false,75,2,61,NULL,NULL,false);
-		test_sim[2]=Sim(8.67,1.0,2.3,45.3,false,51,22,43,NULL,NULL,false);
+		test_sim[0]=Sim(3.6,4.1,0.5,81.0,false,74,12,43,NULL,NULL,false);
+		test_sim[1]=Sim(3.32,3.4,3.1,2.3,false,75,2,61,NULL,NULL,false);
+		test_sim[2]=Sim(3.67,2.1,2.3,45.3,false,51,22,43,NULL,NULL,false);
 
 		simarray[0]=&test_sim[0];
 		simarray[1]=&test_sim[1];
@@ -966,6 +966,7 @@ int main(int argc, char *argv[])
 	
 		MPI_Barrier(MPI_COMM_WORLD);
 	
+		k=sim_count;
 		for(i=0;i<p;i++)
 		{
 			if(i==my_rank)
@@ -976,7 +977,6 @@ int main(int argc, char *argv[])
 			MPI_Get_count(&status[i],MPI_INT,&count);
 			tcount=0;
 			other_count=0;
-			k=sim_count;
 					
 			MPI_Address(&mysim_sent,&add[0]);
 			MPI_Address(&(mysim_sent.pos_x),&add[1]);
@@ -1099,6 +1099,14 @@ int main(int argc, char *argv[])
 				*simarray[sim_count]=Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
 			sim_count++;
 		}	
+	
+		printf("%d : Current sim-count = %d\n",my_rank,sim_count);
+		printf("Sim Stats for %d\n----------------\n\n",my_rank);
+		for(j=0;j<sim_count;j++)
+		{
+			printf("X : %f\n",simarray[j]->get_x());
+			printf("Y : %f\n",simarray[j]->get_y());
+		}
 		
 		free(recv_buf);
 		free(accept_list);
