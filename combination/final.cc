@@ -22,7 +22,7 @@
 #include "mpi.h"
 
 #define MAX_ROUNDS 10
-#define METRIC_FOR_LOAD_BALANCING 1
+#define METRIC_FOR_LOAD_BALANCING 2
 /* Metric for deciding what algorithm to use for load balancing
  * 1 -- Proximity Metric
  * 2 -- Bounding Box
@@ -1053,9 +1053,9 @@ int main( int argc, char *argv[] )
 		/**** Lock step function -- SIM CALCULATIONS ****/
 	
 		/*for(i=0;i<sim_count;i++)
-			simarray[i]->update();
-		position_x = calc_player_pos_x();
-		position_y = calc_player_pos_y();*/
+			simarray[i]->update();*/
+		position_x = player.x;
+		position_y = player.y;
 		positionx[my_rank]=position_x;
 		positiony[my_rank]=position_y;
 		for(i=0;i<p;i++)
@@ -1393,8 +1393,8 @@ int main( int argc, char *argv[] )
 		//for(i=0; i<sim_count;i++)
 		//	simarray[i]->update();   /***   GET THIS FROM SHANE  ***/
 		
-		//position_x = calc_player_pos_x();
-		//position_y = calc_player_pos_y();
+		position_x = player.x;
+		position_y = player.y;
 		positionx[my_rank]=position_x;
 		positiony[my_rank]=position_y;
 		my_box[0]=bregions[my_rank].x1=bregions[my_rank].x1+position_x-oldx;
