@@ -96,7 +96,7 @@ CXXFLAGS := ${CXXFLAGS} ${DEFS}
 # Targets of the build
 #****************************************************************************
 
-OUTPUT := demo sim
+OUTPUT := demo
 
 all: ${OUTPUT}
 
@@ -125,6 +125,9 @@ ${OUTPUT}: ${OBJS}
 
 # Rules for compiling source files to object files
 %.o : %.cpp
+	${CXX} -c ${CXXFLAGS} ${INCS} $< -o $@
+
+%.o : %.cc
 	${CXX} -c ${CXXFLAGS} ${INCS} $< -o $@
 
 %.o : %.c

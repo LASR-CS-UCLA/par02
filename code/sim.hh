@@ -1,0 +1,95 @@
+#ifndef SIM_HH
+#define SIM_HH
+
+//#include <list>
+#include "/usr/local/include/Kyra/engine/kyra.h"
+
+// The following class is defined in this file
+
+class Sim;
+class SimLink;
+
+// Definition of class
+
+class Sim
+  {
+  
+  public:
+
+    double       get_x() const;
+    double       get_y() const;
+
+    double       get_head_theta() const;
+    double       get_vel_s() const;
+
+    int get_colorR() const { return colorR; }
+    int get_colorG() const { return colorG; }
+    int get_colorB() const { return colorB; }
+
+    KrSprite*    get_particle() const;
+    KrSprite*    get_shadow() const;
+
+    bool         is_it() const;
+
+    double       distance(Sim* neighbor);
+
+
+    void         add_neighbor(Sim* neighbor);
+
+    void         update();
+
+                 Sim(double pos_x_, double pos_y_,
+		     KrSpriteResource* particleRes, KrEngine* engine_);
+                 Sim(double pos_x_, double pos_y_, double head_theta_, 
+		     double vel_s_, bool it_flag_, int colorR_, int colorG_, 
+		     int colorB_, KrSpriteResource* particleRes, 
+		     KrEngine* engine_, bool draw);
+                 Sim(const Sim* sim_, KrSpriteResource* particleRes,
+		     KrEngine* engine_, bool draw);
+
+                 ~Sim();
+
+  private:
+
+    KrSprite*    particle;
+    KrSprite*    shadow;
+
+    KrEngine*    engine;
+
+    double       pos_x;
+    double       pos_y; 
+    double       head_theta;
+
+    double       vel_s;
+
+    bool         it_flag;
+    bool draws;
+
+    int          colorR;
+    int          colorG;
+    int          colorB;
+
+    SimLink*      neighbor_sims;
+
+  };
+
+class SimLink
+  {
+  public:
+
+    SimLink(void) { sim = NULL; next = NULL; }
+    ~SimLink(void) {}
+
+    bool isEmpty(void);
+    void push_back(Sim* sim_);
+
+    Sim* front(void);
+    Sim* pop_front(void);
+
+  private:
+    Sim* sim;
+    SimLink* next;
+};
+
+
+#endif

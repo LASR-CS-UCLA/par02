@@ -5,16 +5,18 @@
   All rights reserved
 */
 
+#include <iostream.h>
 
 #include "SDL.h"
 #include <stdlib.h>
 #include <math.h>  // MHR added for cos() sin() functions
 #include "/usr/local/include/Kyra/engine/kyra.h"
 #include "sim.hh"
-#include <list>
+#include "globdefs.h"
 
 // Include the automatically generated header by the graphics tool
 #include "demo.h"
+
 
 #define SDL_TIMER_EVENT ( SDL_USEREVENT + 0 )
 const int TIMER_INTERVAL = 80;
@@ -22,7 +24,7 @@ const int TIMER_INTERVAL = 80;
 const int SCREENX = 640;
 const int SCREENY = 480;
 const int BOUNDING_BOX = 150;
-const double SHADOW_DISTANCE = 4.0;
+//const double SHADOW_DISTANCE = 4.0;
 
 // MHR
 const int SPEED = 3; // No. of pixels each particle moves
@@ -45,6 +47,8 @@ struct Player
   double yAdj;
   double xShadowAdj;
   double yShadowAdj;
+
+  bool it_flag;
 };
 
 
@@ -59,9 +63,16 @@ Uint32 TimerCallback(Uint32 interval)
 
 void createSims(KrSpriteResource* particleRes, 
 		KrEngine* engine, 
-		list< Sim > *sims)
+		Sim** sims)
 {
-  // GlRandom random;
+  GlRandom random;
+  double x;
+  double y;
+  double theta; 
+  int r; 
+  int g;
+  int b;
+  
   for (int i=0; i<10; i++)
     {
       /*
@@ -97,8 +108,26 @@ void createSims(KrSpriteResource* particleRes,
       sim.particle->SetColor( colorXForm );
       */
       
-      Sim sim( particleRes, engine );
-      sims->push_back( sim );
+      x = (double) random.Rand( SCREEN_SIZE_X );
+      y = (double) random.Rand( SCREEN_SIZE_Y );
+      theta = (double) random.Rand( MAX_RGB_VALUE ) * 2 * M_PI / MAX_RGB_VALUE;
+      r = random.Rand( MAX_RGB_VALUE );
+      g = random.Rand( MAX_RGB_VALUE );
+      b = random.Rand( MAX_RGB_VALUE );
+      cout << "Placing sim at (" << x << ", " << y << ") with heading "
+	   << theta << endl;
+      Sim* sim = new Sim( x, 
+			  y,
+			  theta,
+			  0,
+			  false,
+			  r,
+			  g,
+			  b,
+			  particleRes,
+			  engine,
+			  true);
+      sims[i] = sim;
       
     }
 }
@@ -118,6 +147,7 @@ void createPlayer(KrSpriteResource* particleRes,
   player->x = (double) x;
   player->y = (double) y;
   player->angle = 0.0;
+  player->it_flag = false;
   player->angularSpeed = 0.0;
   player->forwardSpeed = 0.0;
   player->particle = new KrSprite( particleRes );
@@ -155,7 +185,7 @@ int main( int argc, char *argv[] )
   Player player;
 
   // linked list for our spell effects.
-  list< Sim > sims;
+
   // A random number generator.
   GlRandom random;
 
@@ -201,6 +231,9 @@ int main( int argc, char *argv[] )
   gray.Set( 128, 128, 128 );
   grayAlpha.Set( 128, 128, 128, 128 );
 
+  Sim** sims;
+  sims = new Sim*[10];
+
   KrBoxResource* boxRes;
   boxRes = new KrBoxResource( "", BOUNDING_BOX, BOUNDING_BOX, &gray, 1, 0);
   engine->Vault()->AddResource(boxRes);
@@ -208,8 +241,8 @@ int main( int argc, char *argv[] )
   KrBox *box = new KrBox(boxRes);
   engine->Tree()->AddNode( 0, box);
 
-  createSims(particleRes, engine, &sims);
   createPlayer(particleRes, engine, &player);
+  createSims(particleRes, engine, sims);
 
   SDL_Event event;
   bool done = false;
@@ -276,6 +309,21 @@ int main( int argc, char *argv[] )
 
 	case SDL_TIMER_EVENT:
 	  {
+	    // Make a dummy sim with player's position
+	    Sim playerSim(player.x, player.y, player.angle,
+			  player.forwardSpeed, player.it_flag,
+			  0, 0, 0, particleRes, engine, false);
+
+	    for(int j=0; j<10; j++) {
+	      if (playerSim.distance(sims[j])<400)
+		  sims[j]->add_neighbor(&playerSim);
+	      for(int k=9; k>j; k--)
+		if (sims[k]->distance(sims[j])<400) {
+		  sims[k]->add_neighbor(sims[j]);
+		  sims[j]->add_neighbor(sims[k]);
+		}
+	    }
+		  
 	    // Update the player's position
 	    player.angle += player.angularSpeed;
 	    player.xAdj = cos(player.angle) * player.forwardSpeed;
@@ -301,8 +349,9 @@ int main( int argc, char *argv[] )
 	    box->SetPos( (int) player.x - boxAdj, (int) player.y - boxAdj);
 
 	    // Walk the list and move the particles
-	    GlCircleListIterator< Sim > it( sims );
-	    for( it.Begin(); !it.Done(); it.Next() )
+	    //	    GlCircleListIterator< Sim > it( sims );
+	    //	    for( it.Begin(); !it.Done(); it.Next() )
+	    for (int j=0; j<10; j++)
 	      {
 		/*
 		KrSprite* particle = it.Current().particle;
@@ -333,7 +382,10 @@ int main( int argc, char *argv[] )
 		particle->SetPos( (int) it.Current().x,
 				  (int) it.Current().y );
 		*/
-		it.Current().update();
+		cout << "Updating sim " << j << endl;
+		sims[j]->update();
+		sims[j]->get_particle()->SetPos( (int) sims[j]->get_x(),
+						 (int) sims[j]->get_y() );
 	      }
 
 	    engine->Draw();
