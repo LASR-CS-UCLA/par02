@@ -659,6 +659,8 @@ int main( int argc, char *argv[] )
     numsims = atoi(argv[1]);
   }
 
+  int NUMSIMS = numsims;
+  
   srand( my_rank /*time ( NULL )*/ );
 
   bool coast = false;
@@ -1714,10 +1716,10 @@ int main( int argc, char *argv[] )
 	    delete boxRes;*/
 	  }
 	 
-      if(capacity_limit<numsims)
-			  capacity_limit = numsims + 2;
+      if(capacity_limit<NUMSIMS)
+			  capacity_limit = NUMSIMS + 2;
 	  else
-			  capacity_limit = numsims - 2;
+			  capacity_limit = NUMSIMS - 2;
 	  
 	  }
 	  break;
