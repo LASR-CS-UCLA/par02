@@ -672,11 +672,13 @@ main(int argc, char *argv[])
 	  {
 		/**** Lock step function -- SIM CALCULATIONS ****/
 		
-		int *temp_sim_index;
+		double *temp_sim_index;
 		int tcount=0;
+		int *sim_mask;
 		double oldx = position_x
 		double oldy = position_y;
-		temp_sim_index=(int *)malloc(sim_count*sizeof(int));
+		temp_sim_index=(double *)malloc(2*sim_count*sizeof(double));
+		sim_mask=(int *)malloc(sim_count*sizeof(int));
 		
 		for(i=0; i < sim_count; i++)
 		{
@@ -713,6 +715,11 @@ main(int argc, char *argv[])
 		// Send sims if they lie in the overlapping region.
 		// Accept sims only if your bounding box size deos not increase.
 
+
+		for(j=0;j<sim_count;j++)
+			sim_mask[j]=-1;
+		
+		// Decide which sims to send to whom
 		for(i=0;i<p;i++)
 		{
 			if(i==my_rank)
@@ -720,13 +727,45 @@ main(int argc, char *argv[])
 			if(overlap(mybox,bregions[i]) == 1)
 			{
 				temp_box=intersection(mybox,bregions[i]);
-				tcount=0;
 				for(j=0;j<sim_count;j++)
 				{
+					if(sim_mask[j]!=-1)
+						continue;
 					if(present(simarray[j]->get_x(),simarray[j]->get_y(),temp_box))
-						temp_sim_index[tcount++]=j;
+						sim_mask[j]=i;
 				}
 			}
+		}
+
+		for(i=0;i<p;i++)
+		{
+			if(i==my_rank)
+				continue;
+			tcount=0;
+			if(overlap(mybox,bregions[i]) == 0)
+			{
+				temp_sim_index[0]=-1;
+				temp_sim_index[1]=-1;
+				MPI_Isend(temp_sim_index,1,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&req[i]);
+				continue;
+			}
+			for(j=0;j<sim_count;j++)
+			{
+				if(sim_mask[j]==i)
+				{
+					temp_sim_index[tcount++]=simarray[j]->get_x();
+					temp_sim_index[tcount++]=simarray[j]->get_y();
+				}
+			}
+			MPI_Isend(temp_sim_index,tcount,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&req[i]);
+		}
+	
+		// Now receive the sims
+		for(i=0;i<p;i++)
+		{
+			if(i==my_rank)
+				continue;
+			MPI_Irecv()
 		}
 		
 	  }
