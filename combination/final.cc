@@ -778,6 +778,7 @@ int main( int argc, char *argv[] )
 				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
 		}
 		total_mesg+=2*p;
+		mesg_byte_counter+=16*p;
 	}
 
 	if(METRIC_FOR_LOAD_BALANCING == 2)
@@ -823,6 +824,7 @@ int main( int argc, char *argv[] )
 				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
 		}
 		total_mesg+=3*p;
+		mesg_byte_counter+=48*p;
 		for(i=0;i<p;i++)
 		{
 			make_bounding_box(&bregions[i],regions[i]);
@@ -1095,6 +1097,7 @@ int main( int argc, char *argv[] )
 			MPI_Bcast(&positiony[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
 		}
 		curr_message_counter+=2*p;
+		mesg_byte_counter+=16*p;
 		//if(sim_count > capacity_limit)
 		if(true)
 		{
@@ -1135,6 +1138,7 @@ int main( int argc, char *argv[] )
 					nsim=count(target,i,j);
 				MPI_Isend(&nsim,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
 				curr_message_counter++;
+				mesg_byte_counter+=4;
 				//printf("%d : Sent to %d\n",my_rank,j);
 			}
 			MPI_Barrier(MPI_COMM_WORLD);
@@ -1180,6 +1184,7 @@ int main( int argc, char *argv[] )
 							val=-1;
 							MPI_Isend(&val,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
 							curr_message_counter++;
+							mesg_byte_counter+=4;
 							//printf("%d : Sending to %d : %d\n",my_rank,j,val);
 						}
 						else
@@ -1189,6 +1194,7 @@ int main( int argc, char *argv[] )
 								tnum=capacity_limit-temp_scount;
 								MPI_Isend(&tnum,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
 								curr_message_counter++;
+								mesg_byte_counter+=4;
 								//printf("%d : Sending to %d : %d\n",my_rank,j,tnum);
 								temp_scount=capacity_limit;
 								mask[j]=tnum;
@@ -1197,6 +1203,7 @@ int main( int argc, char *argv[] )
 							{
 								MPI_Isend(&query[j],1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
 								curr_message_counter++;
+								mesg_byte_counter+=4;
 								//printf("%d : Sending to %d : %d\n",my_rank,j,query[j]);
 								temp_scount+=query[j];
 								mask[j]=query[j];
@@ -1287,6 +1294,7 @@ int main( int argc, char *argv[] )
 								
 								MPI_Isend(&mysim_sent,1,new_sim_type,target[j],tag,MPI_COMM_WORLD,&req[j]);
 								curr_message_counter++;
+								mesg_byte_counter+=45;
 								//printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
 								//printf("%d : Sending sim number %d to %d\n",my_rank,j,target[j]);
 								count[target[j]]++;
@@ -1466,8 +1474,7 @@ int main( int argc, char *argv[] )
 		regions[my_rank][1]=bregions[my_rank].y1;
 		regions[my_rank][2]=bregions[my_rank].x2;
 		regions[my_rank][3]=bregions[my_rank].y2;
-		printf("%d x %d bounding box\n",abs((int)(bregions[my_rank].x1-bregions[my_rank].x2)),
-						abs((int)(bregions[my_rank].y1-bregions[my_rank].y2)));
+		//printf("%d x %d bounding box\n",abs((int)(bregions[my_rank].x1-bregions[my_rank].x2)),abs((int)(bregions[my_rank].y1-bregions[my_rank].y2)));
 		/*boxRes = new KrBoxResource( "", (abs((int)(bregions[my_rank].x1-bregions[my_rank].x2)))/4,
 						(abs((int)(bregions[my_rank].y1-bregions[my_rank].y2)))/4, &gray, 1, 0);
 		box = new KrBox(boxRes);
@@ -1483,6 +1490,7 @@ int main( int argc, char *argv[] )
 				MPI_Bcast(&simcount[i],1,MPI_INT,i,MPI_COMM_WORLD);
 		}
 		curr_message_counter+=3*p;
+		mesg_byte_counter+=48*p;
 		for(i=0;i<p;i++)
 		{
 			make_bounding_box(&bregions[i],regions[i]);
@@ -1524,6 +1532,7 @@ int main( int argc, char *argv[] )
 			{
 				MPI_Isend(temp_sim_index,1,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&req[i]);
 				curr_message_counter++;
+				mesg_byte_counter+=8;
 				sent_count[i]=1;
 				continue;
 			}
@@ -1539,11 +1548,10 @@ int main( int argc, char *argv[] )
 				tcount=1;
 			MPI_Isend(temp_sim_index,tcount,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&req[i]);
 			curr_message_counter++;
+			mesg_byte_counter+=8*tcount;
 			sent_count[i]=tcount;
 		}
 
-		printf("%d: 1st round of sending\n",my_rank);
-		
 		MPI_Barrier(MPI_COMM_WORLD);
 		
 		// Now receive the sims
@@ -1569,6 +1577,7 @@ int main( int argc, char *argv[] )
 					accept_list[0]=-1;
 					MPI_Isend(accept_list,1,MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
 					curr_message_counter++;
+					mesg_byte_counter+=4;
 					mask[i]=-1;
 				}
 				else
@@ -1577,12 +1586,12 @@ int main( int argc, char *argv[] )
 						printf("%d : Accept_count[%d]=%d\n",my_rank,j,accept_list[j]);
 					MPI_Isend(accept_list,accept_count[i],MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
 					curr_message_counter++;
+					mesg_byte_counter+=4*accept_count[i];
 				}
 			}
 			else
 				mask[i]=-1;
 		}
-		printf("%d: 2nd round of sending\n",my_rank);
 		
 		MPI_Barrier(MPI_COMM_WORLD);
 	
@@ -1596,8 +1605,6 @@ int main( int argc, char *argv[] )
 			MPI_Recv(recv_acc,1000,MPI_INT,i,tag+50,MPI_COMM_WORLD,&status[i]);
 			MPI_Get_count(&status[i],MPI_INT,&count);
 
-			printf("%d : Received count from %d : %d\n",my_rank,i,count);
-			
 			if(count==1 && recv_acc[0]==-1)
 				continue;
 			tcount=0;
@@ -1628,15 +1635,12 @@ int main( int argc, char *argv[] )
 			temp_sim_count=sim_count;
 			for(j=0;j<temp_sim_count;j++)
 			{
-				printf("%d : In loop 1\n",my_rank);
 				if(sim_mask[j]==i)
 				{
-					printf("%d : In loop 2\n",my_rank);
 					if(other_count>=count)
 						break;
 					if(simarray[j]==NULL)
 						continue;
-					printf("%d : In loop 3 :: %d,%d\n",my_rank,recv_acc[other_count],tcount);
 					if(recv_acc[other_count]==tcount/2)
 					{
 						other_count++;
@@ -1654,7 +1658,8 @@ int main( int argc, char *argv[] )
 								
 						MPI_Isend(&mysim_sent,1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&req[j]);
 						curr_message_counter++;
-						printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
+						mesg_byte_counter+=45;
+						//printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
 						
 						delete sims[j];
 						simarray[j]=NULL;
@@ -1664,7 +1669,6 @@ int main( int argc, char *argv[] )
 				}
 			}
 		}
-		printf("%d: 3rd round of sending\n",my_rank);
 		
 		ncount=0;
 		for(j=0;j<k;j++)
@@ -1706,16 +1710,13 @@ int main( int argc, char *argv[] )
 				MPI_Type_struct(8,blength,disp,stype,&new_sim_type);
 				MPI_Type_commit(&new_sim_type);
 				
-				printf("%d : Just going to receive from %d : %d\n",my_rank,i,accept_count[i]);
 				
 				MPI_Recv(&mysim_recv[rscount],1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&stat);
-				printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
+				//printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
 				rscount++;
 			}
 		}	
 	 
-		printf("%d: Received sims\n",my_rank);
-		
 		MPI_Barrier(MPI_COMM_WORLD);
 		
 		for(i=0;i<rscount;i++)
