@@ -188,7 +188,7 @@ main(int argc, char *argv[])
 		
 	int p;							/**** Number of processes ****/
 	int my_rank;					/**** Rank or ID of local process ****/
-	int tag;						/**** Unique value to identify messages ****/
+	int tag=50;						/**** Unique value to identify messages ****/
 	int range;						/**** Range of observation of local process 
 						      			  Different from bounding box
 						      			  This is an inherent capability of the player ****/
@@ -213,8 +213,10 @@ main(int argc, char *argv[])
 	int **regions;
 	int *mask;						/**** Temporary scratchpad ****/
 	char temp[]="local_box_data.";
+	char query[30],answer[30];
 	MPI_Status status;
-
+	MPI_Request req;
+	
 	
 	MPI_Init(&argc,&argv);
 	MPI_Comm_rank(MPI_COMM_WORLD,&my_rank);
@@ -235,6 +237,8 @@ main(int argc, char *argv[])
 		simcount=(int *)malloc(p*sizeof(int));
 		simcount[my_rank]=sim_count;
 	}
+
+	MPI_Barrier(MPI_COMM_WORLD);
 	
 	if(METRIC_FOR_LOAD_BALANCING == 1)
 	{
@@ -370,13 +374,22 @@ main(int argc, char *argv[])
 		 	 * excess sim owned by the player.
 		 	 */
 	
+			// POTENTIAL STRATEGY -- Send messages to all other
+			// processes. Make everyone recv a message from
+			// all other processes. The processes with which
+			// oen is parleying get the actual requests, and
+			// the others get only blank messages. From then on
+			// communication goes on only between interested
+			// parties, who have found out each others' identities.
 			while(i > 0)
 			{
-				target=find_nearest player(get_pos_x(),get_pos_y(),mask,positionx,positiony,p);
-				parley(target);
+				target=find_nearest_player(get_pos_x(),get_pos_y(),mask,positionx,positiony,p);
+				//parley(target);
+				MPI_Isend("TAKE",5,MPI_CHAR,target,tag,MPI_COMM_WORLD,&req);
+				
 				i--;
 			}
-
+			MPI_Irecv(query,
 		}
 	}
 
