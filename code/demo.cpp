@@ -195,7 +195,6 @@ int main( int argc, char *argv[] )
   }
   else {
     numsims = atoi(argv[1]);
-    cout << numsims << " " << M_PI/6 << endl;
   }
 
   srand( time ( NULL ) );
@@ -276,7 +275,7 @@ int main( int argc, char *argv[] )
       if ( event.type == SDL_QUIT )
 	break;
 
-      switch(event.type)
+    switch(event.type)
 	{
 	case SDL_KEYDOWN:
 	  {
