@@ -5,7 +5,7 @@
 #include "mpi.h"
 #include "../code/sim.cc"
 
-#define MAX_ROUNDS 100
+#define MAX_ROUNDS 10
 #define METRIC_FOR_LOAD_BALANCING 1
 /* Metric for deciding what algorithm to use for load balancing
  * 1 -- Proximity Metric
@@ -206,16 +206,21 @@ void sort_descending(double *dist,Sim **sarray,int n)
 
 int find_nearest_player(double x,double y,int me,double *px,double *py,int n)
 {
-	int i,index;
-	double d,min;
+	int i,index=me;
+	int flag=0;
+	double d,min=0;
 	
 	for(i=0;i<n;i++)
 	{
 		if(i==me)
 			continue;
 		d=find_distance(x,y,px[i],py[i]);
-		if(i==0)
+		if(flag==0)
+		{
 			min=d;
+			index=i;
+			flag=1;
+		}
 		if(d<min)
 		{
 			min=d;
@@ -236,10 +241,10 @@ int count(int *target,int num,int id)
 
 int not_increases(struct bounding_box *b,double x,double y,Sim **sarr,int n,int pos)
 {
-	int i;
+	/*int i;
 	int maxx=0,maxy=0;
 	int tx,ty;
-	/*if(pos==1)
+	if(pos==1)
 	{
 		for(i=0;i<n;i++)
 		{
@@ -264,7 +269,7 @@ int not_increases(struct bounding_box *b,double x,double y,Sim **sarr,int n,int 
 
 
 
-main(int argc, char *argv[])
+int main(int argc, char *argv[])
 {
 
 	/**** World is a 2-dimensional continuous semi-infinite space
@@ -284,7 +289,7 @@ main(int argc, char *argv[])
 	int sim_count;					/**** Number of sims owned ****/
 	int *simcount;					/**** Sim counts of all players
 										  Above option needed only for centralized case ****/
-	int capacity_limit = 500;			/**** Maximum number of sims that the player is able to handle ****/
+	int capacity_limit = 3;			/**** Maximum number of sims that the player is able to handle ****/
 	double position_x;					/**** X-coordinate of player in space ****/
 	double position_y;					/**** Y-coordinate of player in space ****/
 	double *positionx;					/**** X-coordinates of other players ****/
@@ -307,7 +312,7 @@ main(int argc, char *argv[])
 	int *flag;
 	char temp[]="local_box_data.";
 	char temp_str[10];
-	Sim test_sim[20];
+	Sim *test_sim;
 	
 	my_sim mysim_sent;
 	my_sim *mysim_recv;
@@ -317,11 +322,17 @@ main(int argc, char *argv[])
 	MPI_Datatype stype[8];
 	MPI_Datatype new_sim_type;
 	
-	Sim *simarray[500];
+	Sim **simarray;
 	MPI_Status *status;
 	MPI_Status stat;
 	MPI_Request *req;
 	MPI_Request *rep;
+	
+	// Just to satisfy the compiler
+	range=30;
+	simlist=NULL;
+	simarray=(Sim **)malloc(500*sizeof(Sim *));
+	// End of useless assignments
 	
 	MPI_Init(&argc,&argv);
 	MPI_Comm_rank(MPI_COMM_WORLD,&my_rank);
@@ -391,12 +402,13 @@ main(int argc, char *argv[])
 	
 	if(my_rank==0)
 	{
+		test_sim=(Sim *)malloc(5*sizeof(Sim));
 		sim_count=5;
-		test_sim[0]=Sim(2.2,1.5,0.1,10.0,true,40,20,50,NULL,NULL,true);
-		test_sim[1]=Sim(1.24,6.5,1.9,20.0,false,80,10,32,NULL,NULL,true);
-		test_sim[2]=Sim(7.9,0.2,1.1,15.0,false,22,77,6,NULL,NULL,true);
-		test_sim[3]=Sim(3.56,32.1,0.54,5.3,false,63,44,99,NULL,NULL,true);
-		test_sim[4]=Sim(2.6,10.45,2.34,25.1,false,33,19,12,NULL,NULL,true);
+		test_sim[0]=Sim(2.2,1.5,0.1,10.0,true,40,20,50,NULL,NULL,false);
+		test_sim[1]=Sim(1.24,6.5,1.9,20.0,false,80,10,32,NULL,NULL,false);
+		test_sim[2]=Sim(7.9,0.2,1.1,15.0,false,22,77,6,NULL,NULL,false);
+		test_sim[3]=Sim(3.56,32.1,0.54,5.3,false,63,44,99,NULL,NULL,false);
+		test_sim[4]=Sim(2.6,10.45,2.34,25.1,false,33,19,12,NULL,NULL,false);
 
 		simarray[0]=&test_sim[0];
 		simarray[1]=&test_sim[1];
@@ -406,18 +418,20 @@ main(int argc, char *argv[])
 	}
 	if(my_rank==1)
 	{
+		test_sim=(Sim *)malloc(2*sizeof(Sim));
 		sim_count=2;
-		test_sim[0]=Sim(7.1,6.6,1.0,9.1,false,10,62,7,NULL,NULL,true);
-		test_sim[1]=Sim(8.67,1.0,2.3,45.3,false,51,22,43,NULL,NULL,true);
+		test_sim[0]=Sim(7.1,6.6,1.0,9.1,false,10,62,7,NULL,NULL,false);
+		test_sim[1]=Sim(8.67,1.0,2.3,45.3,false,51,22,43,NULL,NULL,false);
 
 		simarray[0]=&test_sim[0];
 		simarray[1]=&test_sim[1];
 	}
 	if(my_rank==2)
 	{
+		test_sim=(Sim *)malloc(2*sizeof(Sim));
 		sim_count=2;
-		test_sim[0]=Sim(2.6,5.1,0.5,81.0,false,74,12,43,NULL,NULL,true);
-		test_sim[1]=Sim(4.32,10.4,3.1,2.3,false,75,2,61,NULL,NULL,true);
+		test_sim[0]=Sim(2.6,5.1,0.5,81.0,false,74,12,43,NULL,NULL,false);
+		test_sim[1]=Sim(4.32,10.4,3.1,2.3,false,75,2,61,NULL,NULL,false);
 
 		simarray[0]=&test_sim[0];
 		simarray[1]=&test_sim[1];
@@ -497,16 +511,16 @@ main(int argc, char *argv[])
 		printf("%d) %d:%d :: %d:%d\n",my_rank,regions[i][0],regions[i][1],regions[i][2],regions[i][3]);*/
 	
 
-	for(rounds=0;rounds<MAX_ROUNDS;rounds++)
+	for(rounds=1;rounds<=MAX_ROUNDS;rounds++)
 	{
 	  if(METRIC_FOR_LOAD_BALANCING == 1)
 	  {
 		/**** Lock step function -- SIM CALCULATIONS ****/
 	
-		for(i=0;i<sim_count;i++)
+		/*for(i=0;i<sim_count;i++)
 			simarray[i]->update();
 		position_x = calc_player_pos_x();
-		position_y = calc_player_pos_y();
+		position_y = calc_player_pos_y();*/
 		positionx[my_rank]=position_x;
 		positiony[my_rank]=position_y;
 		for(i=0;i<p;i++)
@@ -515,15 +529,13 @@ main(int argc, char *argv[])
 			MPI_Bcast(&positiony[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
 		}
 
-		printf("Reached till here\n");
-		
-		if(sim_count > capacity_limit)
+		//if(sim_count > capacity_limit)
+		if(true)
 		{
 			/* Calculate distance of all sims from the player
 			 * and then sort them in descending order; then try
 			 * to send the farthest sims to their nearest players
 			 */
-		
 			for(i=0; i < sim_count; i++)
 			{
 				x = simarray[i]->get_x();
@@ -542,25 +554,38 @@ main(int argc, char *argv[])
 			i = sim_count-capacity_limit;
 			
 			for(j=0;j<i;j++)
+			{
 				target[j]=find_nearest_player(simarray[j]->get_x(),simarray[j]->get_y(),my_rank,positionx,positiony,p);
+				printf("%d : Target for sim %d is %d\n",my_rank,j,target[j]);
+			}
 			
 			for(j=0;j<p;j++)
 			{
 				if(j==my_rank)
 					continue;
-				nsim=count(target,i,j);
+				if(i<=0)
+					nsim=0;
+				else
+					nsim=count(target,i,j);
 				MPI_Isend(&nsim,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+				printf("%d : Sent to %d\n",my_rank,j);
 			}
+			MPI_Barrier(MPI_COMM_WORLD);
 			for(j=0;j<p;j++)
 			{
 				if(j==my_rank)
 					continue;
 				MPI_Irecv(&query[j],1,MPI_INT,j,tag,MPI_COMM_WORLD,&rep[j]);
+				printf("%d : Receiving from %d\n",my_rank,j);
 			}
 
+			MPI_Barrier(MPI_COMM_WORLD);
+
 			// Semaphore for first round of message passing
+			wait_flag=1;
 			while(1)
 			{
+				//printf("%d : %d\n",my_rank,wait_flag);
 				for(j=0;j<p;j++)
 				{
 					if(j==my_rank)
@@ -580,12 +605,14 @@ main(int argc, char *argv[])
 						mask[j]=-1;
 						if(j==my_rank)
 							continue;
+						printf("%d : Query = %d\n",my_rank,query[j]);
 						if(query[j]==0)
 							continue;
 						if(temp_scount >= capacity_limit)
 						{
 							val=-1;
 							MPI_Isend(&val,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+							printf("%d : Sending to %d : %d\n",my_rank,j,val);
 						}
 						else
 						{
@@ -593,12 +620,14 @@ main(int argc, char *argv[])
 							{
 								tnum=capacity_limit-temp_scount;
 								MPI_Isend(&tnum,1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+								printf("%d : Sending to %d : %d\n",my_rank,j,tnum);
 								temp_scount=capacity_limit;
 								mask[j]=tnum;
 							}
 							else
 							{
 								MPI_Isend(&query[j],1,MPI_INT,j,tag,MPI_COMM_WORLD,&req[j]);
+								printf("%d : Sending to %d : %d\n",my_rank,j,query[j]);
 								temp_scount+=query[j];
 								mask[j]=query[j];
 							}
@@ -608,6 +637,8 @@ main(int argc, char *argv[])
 				}
 			}
 			// Semaphore Ends here
+		
+			MPI_Barrier(MPI_COMM_WORLD);
 			
 			// Receive messages containing number of sims accepted
 			for(j=0;j<p;j++)
@@ -622,6 +653,7 @@ main(int argc, char *argv[])
 
 			// Now send sims to the other players.
 			// Modify your sim list.
+			wait_flag=1;
 			while(1)
 			{
 				for(j=0;j<p;j++)
@@ -684,6 +716,7 @@ main(int argc, char *argv[])
 								mysim_sent.colorB=simarray[j]->get_colorB();
 								
 								MPI_Isend(&mysim_sent,1,new_sim_type,target[j],tag,MPI_COMM_WORLD,&req[j]);
+								printf("%d : Sending sim number %d to %d\n",my_rank,j,target[j]);
 								count[target[j]]++;
 								simarray[j]=NULL;
 								sim_count--;
@@ -706,9 +739,6 @@ main(int argc, char *argv[])
 			{
 				if(j==my_rank)
 					continue;
-				if(count(target,i,j)==0)
-					continue;
-				
 				if(mask[j]!=-1)
 				{
 					for(k=0;k<mask[j];k++)
@@ -741,7 +771,8 @@ main(int argc, char *argv[])
 					}
 				}
 			}
-			
+		
+			printf("%d : Received sims = %d\n",my_rank,rscount);
 			/*while(1)
 			{
 				for(j=0;j<rscount;j++)
@@ -776,14 +807,20 @@ main(int argc, char *argv[])
 						simarray[sim_count]->colorB=mysim_recv[j].colorB;*/
 
 						if(mysim_recv[j].it_flag=='1')
-							*simarray[sim_count]=Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,true);
+							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
 						else
-							*simarray[sim_count]=Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,true);
+							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
 						sim_count++;
 					}
 					/*break;
 				}
 			}*/
+			printf("Sim Stats for %d\n----------------\n\n",my_rank);
+			for(j=0;j<sim_count;j++)
+			{
+				printf("X : %f\n",simarray[j]->get_x());
+				printf("Y : %f\n",simarray[j]->get_y());
+			}
 		}
 	  }
 	  
@@ -1057,14 +1094,22 @@ main(int argc, char *argv[])
 			simarray[sim_count]->colorG=mysim_recv[j].colorG;
 			simarray[sim_count]->colorB=mysim_recv[j].colorB;*/
 			if(mysim_recv[j].it_flag=='1')
-				*simarray[sim_count]=Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,true);
+				*simarray[sim_count]=Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
 			else
-				*simarray[sim_count]=Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,true);
+				*simarray[sim_count]=Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
 			sim_count++;
 		}	
+		
+		free(recv_buf);
+		free(accept_list);
+		free(temp_sim_index);
+		free(sim_mask);
+		free(recv_acc);
+	  
 	  }
 
 	}
 
 	MPI_Finalize();
+	return 0;
 }
