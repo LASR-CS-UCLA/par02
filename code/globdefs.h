@@ -4,7 +4,7 @@
 #define SCREEN_SIZE_X 640
 #define SCREEN_SIZE_Y 480
 
-#define MAX_RGB_VALUE 256
+#define MAX_RGB_VALUE 246
 
 #define ATTRACTION   (it_flag ? 0 : M_PI)
 #define ATTRACT_MAGNITUDE (it_flag ? 100 : 10)

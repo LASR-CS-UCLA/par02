@@ -112,9 +112,9 @@ void createSims(KrSpriteResource* particleRes,
       x = (double) random.Rand( SCREEN_SIZE_X );
       y = (double) random.Rand( SCREEN_SIZE_Y );
       theta = (double) random.Rand( MAX_RGB_VALUE ) * 2 * M_PI / MAX_RGB_VALUE;
-      r = random.Rand( MAX_RGB_VALUE );
-      g = random.Rand( MAX_RGB_VALUE );
-      b = random.Rand( MAX_RGB_VALUE );
+      r = random.Rand( MAX_RGB_VALUE ) + 10;
+      g = random.Rand( MAX_RGB_VALUE ) + 10;
+      b = random.Rand( MAX_RGB_VALUE ) + 10;
       Sim* sim = new Sim( x, 
 			  y,
 			  theta,

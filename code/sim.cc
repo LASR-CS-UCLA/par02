@@ -70,8 +70,8 @@ void Sim::set_it(bool new_it)
     if (new_it) {
       vel_s = -ACCELERATION;
       if(draws) {
-	particle->SetColor( white );
-	particle->SetScale( 1.25, 1.25, 0 );    
+	flash = 2;
+	particle->SetScale( 1.5, 1.5, 0 );    
       }
     } else {
       if(draws) {
@@ -85,7 +85,7 @@ void Sim::set_it(bool new_it)
       }
 
       it_flag = new_it;
-
+      flash = 1;
     }
 
 
@@ -140,6 +140,7 @@ Sim::Sim(double pos_x_,
     shadow->SetColor( shadowXForm );
     waver = 0;
     waver_flag = 0;
+    flash = 0;
   }
 
 Sim::Sim(double pos_x_, 
@@ -204,6 +205,7 @@ Sim::Sim(double pos_x_,
     }
     waver = 0;
     waver_flag = 0;
+    flash = 0;
   }
 
 Sim::Sim(const Sim* sim_, 
@@ -254,6 +256,7 @@ Sim::Sim(const Sim* sim_,
     }
     waver = 0;
     waver_flag = 0;
+    flash = 0;
   }
 
 Sim::~Sim()
@@ -497,6 +500,28 @@ void Sim::finalize_update() {
   }
 
   if(draws) {
+
+    if((flash==1) || (flash>=5)) {
+      KrColorTransform color;
+
+      color.SetRed( colorR, 0 );
+      color.SetGreen( colorG, 0 );
+      color.SetBlue( colorB, 0 );
+
+      particle->SetColor( color );
+      if (flash==1)
+	flash = 0;
+      else {
+	flash++;
+	if (flash > 7)
+	  flash = 2;
+      }
+    }
+    if((flash>=2)&&(flash<5)) {
+      particle->SetColor( white );
+      flash++;
+    }
+
     particle->SetPos( (int) pos_x, (int) pos_y );
     shadow->SetPos( (int) (pos_x - (SHADOW_DISTANCE * cos(head_theta))),
 		    (int) (pos_y - (SHADOW_DISTANCE * sin(head_theta))) );

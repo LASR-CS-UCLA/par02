@@ -70,6 +70,9 @@ class Sim
     bool         it_flag, temp_it_flag;
     bool draws;
 
+
+    int flash;
+
     int          colorR;
     int          colorG;
     int          colorB;
