@@ -146,7 +146,7 @@ void createPlayer(KrSpriteResource* particleRes,
   player->x = (double) x;
   player->y = (double) y;
   player->angle = 0.0;
-  player->it_flag = false;
+  player->it_flag = true;
   player->angularSpeed = 0.0;
   player->forwardSpeed = 0.0;
   player->particle = new KrSprite( particleRes );
@@ -195,7 +195,7 @@ int main( int argc, char *argv[] )
   }
   else {
     numsims = atoi(argv[1]);
-    cout << numsims << endl;
+    cout << numsims << " " << M_PI/6 << endl;
   }
 
   srand( time ( NULL ) );
@@ -203,7 +203,8 @@ int main( int argc, char *argv[] )
   bool coast = false;
   bool speedup = false;
   bool slowdown = false;
-  bool it_flag = false;
+  bool it_flag = true;
+  bool change_it_flag = false;
   bool a_key = true;
 
 
@@ -343,14 +344,20 @@ int main( int argc, char *argv[] )
 	  {
 	    // Make a dummy sim with player's position
 	    Sim playerSim(player.x, player.y, player.angle,
-			  player.forwardSpeed, player.it_flag,
+			  player.forwardSpeed, it_flag,
 			  0, 0, 0, particleRes, engine, false);
 
 	    // checking for neighbors
 	    if(a_key)
 	    for(int j=0; j<numsims; j++) {
-	      if (playerSim.distance(sims[j])<SIGHT_RADIUS)
+	      if (playerSim.distance(sims[j])<SIGHT_RADIUS) {
 		  sims[j]->add_neighbor(&playerSim);
+		  if(playerSim.distance(sims[j])<=SPRITE_WIDTH)
+		    if(it_flag)
+		      change_it_flag = true;
+		    else if (sims[j]->is_it())
+		      change_it_flag = true;
+	      }
 	      for(int k=(numsims-1); k>j; k--)
 		if (sims[k]->distance(sims[j])<SIGHT_RADIUS) {
 		  sims[k]->add_neighbor(sims[j]);
@@ -365,21 +372,21 @@ int main( int argc, char *argv[] )
 		player.forwardSpeed = 0;
 		coast = false;
 	      }
-	    }
-
-	    if(speedup) {
+	    } else if(speedup) {
 	      player.forwardSpeed += ACCELERATION;
 	      if (player.forwardSpeed > MAX_VEL) {
 		player.forwardSpeed = MAX_VEL;
 		speedup = false;
 	      }
-	    }
-
-	    if(slowdown) {
+	    } else if(slowdown) {
 	      player.forwardSpeed -= ACCELERATION;
 	      if (player.forwardSpeed < 0) {
 		player.forwardSpeed = 0;
 		slowdown = false;
+	      }
+	    } else {
+	      if (player.forwardSpeed > MAX_VEL) {
+		player.forwardSpeed -= ACCELERATION/3;
 	      }
 	    }
 
@@ -449,7 +456,10 @@ int main( int argc, char *argv[] )
 
 		sims[j]->finalize_update();
 	      }
-	    
+
+	    if (change_it_flag)
+	      player.it_flag = (it_flag = !it_flag);
+
 	    engine->Draw();
 	  }
 	  break;

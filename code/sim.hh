@@ -64,7 +64,7 @@ class Sim
 
     double       vel_s;
 
-    bool         it_flag;
+    bool         it_flag, temp_it_flag;
     bool draws;
 
     int          colorR;

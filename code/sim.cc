@@ -7,6 +7,10 @@
 #include "/usr/local/include/Kyra/engine/kyra.h"
 #include <iostream.h>
 
+
+
+KrColorTransform white;
+
 /* Table of Contents
  *
  * int          get_pos_x();
@@ -84,12 +88,12 @@ Sim::Sim(double pos_x_,
  
     particle = new KrSprite( particleRes );
     particle->SetPos((int) pos_x, (int) pos_y );
-    //    shadow = new KrSprite( particleRes );
-    //    shadow->SetPos((int) pos_x-(int)SHADOW_DISTANCE, 
-    //		   (int) pos_y-(int)SHADOW_DISTANCE );
+    shadow = new KrSprite( particleRes );
+    shadow->SetPos((int) pos_x-(int)SHADOW_DISTANCE, 
+		   (int) pos_y-(int)SHADOW_DISTANCE );
     
     engine->Tree()->AddNode( 0, particle );
-//    engine->Tree()->AddNode( 0, shadow );
+    engine->Tree()->AddNode( 0, shadow );
 
     colorR = random.Rand( MAX_RGB_VALUE );
     colorG = random.Rand( MAX_RGB_VALUE );
@@ -105,7 +109,7 @@ Sim::Sim(double pos_x_,
     shadowXForm.SetGreen( 0, 0 );
     shadowXForm.SetBlue( 0, 0 );
 
-//  shadow->SetColor( shadowXForm );
+    shadow->SetColor( shadowXForm );
 
   }
 
@@ -136,15 +140,19 @@ Sim::Sim(double pos_x_,
 
     neighbor_sims = new SimLink();
     
+    white.SetRed( 255, 0 );
+    white.SetGreen( 255, 0 );
+    white.SetBlue( 255, 0 );
+
     if(draw) {
       particle = new KrSprite( particleRes );
       particle->SetPos((int) pos_x,(int) pos_y );
-      // shadow = new KrSprite( particleRes );
-      //      shadow->SetPos((int) pos_x-(int)SHADOW_DISTANCE,
-      //		     (int) pos_y-(int)SHADOW_DISTANCE );
+      shadow = new KrSprite( particleRes );
+      shadow->SetPos((int) pos_x-(int)SHADOW_DISTANCE,
+      		     (int) pos_y-(int)SHADOW_DISTANCE );
       
       engine->Tree()->AddNode( 0, this->particle );
-      //engine->Tree()->AddNode( 0, this->shadow );
+      engine->Tree()->AddNode( 0, this->shadow );
       
       colorXForm.SetRed( colorR , 0 );
       colorXForm.SetGreen( colorG , 0 );
@@ -156,7 +164,7 @@ Sim::Sim(double pos_x_,
       shadowXForm.SetGreen( 0, 0 );
       shadowXForm.SetBlue( 0, 0 );
       
-      //shadow->SetColor( shadowXForm );
+      shadow->SetColor( shadowXForm );
     }
   }
 
@@ -183,15 +191,15 @@ Sim::Sim(const Sim* sim_,
     if(draw) {
       particle = new KrSprite( particleRes );
       particle->SetPos((int) pos_x,(int) pos_y );
-      //shadow = new KrSprite( particleRes );
-      //shadow->SetPos((int) pos_x-(int)SHADOW_DISTANCE, 
-      //		     (int) pos_y-(int)SHADOW_DISTANCE );
+      shadow = new KrSprite( particleRes );
+      shadow->SetPos((int) pos_x-(int)SHADOW_DISTANCE, 
+      		     (int) pos_y-(int)SHADOW_DISTANCE );
 
       particle->SetScale(1.25, 1.25);
-      //shadow->SetScale(1.25, 1.25);
+      shadow->SetScale(1.25, 1.25);
       
       engine->Tree()->AddNode( 0, particle );
-      //engine->Tree()->AddNode( 0, shadow );
+      engine->Tree()->AddNode( 0, shadow );
       
       colorXForm.SetRed( colorR , 0 );
       colorXForm.SetGreen( colorG , 0 );
@@ -203,7 +211,7 @@ Sim::Sim(const Sim* sim_,
       shadowXForm.SetGreen( 0, 0 );
       shadowXForm.SetBlue( 0, 0 );
 
-      //shadow->SetColor( shadowXForm );
+      shadow->SetColor( shadowXForm );
     }
   }
 
@@ -266,7 +274,7 @@ void Sim::update()
       
       //      cout << "distance = " << tempdist << endl << endl;
       //      cout << this << " neighbors 1" << neighbor_sims->getcount() << endl;
-      if( tempdist <= (SPRITE_WIDTH/2) )
+      if( (tempdist <= (SPRITE_WIDTH/2)) && (vel_s > (MAX_VEL/4)) )
 	{
 	  if (acos((tempsim->vel_s*cos(tempsim->head_theta)*v_x + 
 		    tempsim->vel_s*sin(tempsim->head_theta)*v_y)
@@ -274,38 +282,47 @@ void Sim::update()
 				tempsim->vel_s*cos(tempsim->head_theta)+
 				tempsim->vel_s*sin(tempsim->head_theta)*
 				tempsim->vel_s*sin(tempsim->head_theta))
-			   *sqrt(v_x*v_x+v_y*v_y))) > (M_PI/20)) {
-	    vel_s *= tempdist/SPRITE_WIDTH*2.0;
+			   *sqrt(v_x*v_x+v_y*v_y))) > (M_PI/8)) {
+	    vel_s *= SPRITE_WIDTH/(2*SPRITE_WIDTH-tempdist);
 	    temp_head_theta = tempsim->head_theta;
 
-	    temp_pos_x += vel_s * cos(temp_head_theta);
-	    temp_pos_y += vel_s * sin(temp_head_theta);
-	    return;
+	    temp_pos_x += MAX_VEL * cos(temp_head_theta);
+	    temp_pos_y += MAX_VEL * sin(temp_head_theta);
 	  }
-	  if (tempdist <= (SPRITE_WIDTH/2.0 + 0.5))
-	    if (it_flag)
-	      it_flag = false;
-	    else if (tempsim->is_it())
-	      {
-		it_flag = true;
-		vel_s = 0;
-	      }
-	}
+	  else
+	    temp_head_theta *= 2;
 
+	  if (it_flag){
+	    KrColorTransform color;
+	    color.SetRed( colorR , 0 );
+	    color.SetGreen( colorG, 0 );
+	    color.SetBlue( colorB, 0 );
+	    particle->SetScale( 1, 1, 0 );
+	    particle->SetColor( color );
+	    temp_it_flag = false;
+	  }
+	  else if (tempsim->is_it())
+	    {
+	      temp_it_flag = true;
+	      vel_s = 0;
+	      particle->SetColor( white );
+	      particle->SetScale( 1.25, 1.25, 0 );
+	    }
+	}
+      
 	tempaffect = pos_x-tempsim->pos_x;
-	if ((int)tempaffect != 0)
-	  affect_x += (ATTRACTION*log(abs((int) tempaffect))/
-		       log((int)SIGHT_RADIUS))*
+	if ((abs((int)tempaffect) > 0) && (abs((int)tempaffect)<(SIGHT_RADIUS-1)))
+	  affect_x += (ATTRACTION*log10(SIGHT_RADIUS-abs((int) tempaffect))/
+		       log10((int)SIGHT_RADIUS))*
 	    (((int)tempaffect/abs((int)tempaffect)));
 
 	tempaffect = pos_y-tempsim->pos_y;
 
-	if ((int)tempaffect != 0) {
-	  affect_y += (-1*ATTRACTION*log(abs((int) tempaffect))/
-		       log((int) SIGHT_RADIUS))*
+	if ((abs((int)tempaffect) > 0) && (abs((int)tempaffect)<(SIGHT_RADIUS-1))) {
+	  affect_y += (-1*ATTRACTION*log10(SIGHT_RADIUS-abs((int) tempaffect))/
+		       log10((int) SIGHT_RADIUS))*
 	    ((int) tempaffect/abs((int)tempaffect));
 	}
-
       }
     
     if (neighsims)
@@ -355,6 +372,8 @@ void Sim::update()
 
     if (vel_s < MAX_VEL)
       vel_s += ACCELERATION;
+    else if (vel_s > MAX_VEL)
+      vel_s -= ACCELERATION/3;
 
     temp_pos_x += vel_s * cos(temp_head_theta);
     temp_pos_y += vel_s * sin(temp_head_theta);
@@ -367,6 +386,7 @@ void Sim::finalize_update() {
   pos_x = temp_pos_x;
   pos_y = temp_pos_y;
   head_theta = temp_head_theta;
+  it_flag = temp_it_flag;
   
   if (pos_x < 0) {
     pos_x = abs(pos_x);
@@ -386,8 +406,8 @@ void Sim::finalize_update() {
   }
   
   particle->SetPos( (int) pos_x, (int) pos_y );
-  //  shadow->SetPos( (int) (pos_x - (SHADOW_DISTANCE * cos(head_theta))),
-  //		  (int) (pos_y - (SHADOW_DISTANCE * sin(head_theta))) );
+  shadow->SetPos( (int) (pos_x - (SHADOW_DISTANCE * cos(head_theta))),
+  		  (int) (pos_y - (SHADOW_DISTANCE * sin(head_theta))) );
   return;
 }
 
