@@ -96,7 +96,7 @@ CXXFLAGS := ${CXXFLAGS} ${DEFS}
 # Targets of the build
 #****************************************************************************
 
-OUTPUT := demo
+OUTPUT := demo sim
 
 all: ${OUTPUT}
 
@@ -105,7 +105,7 @@ all: ${OUTPUT}
 # Source files
 #****************************************************************************
 
-SRCS :=	demo.cpp
+SRCS :=	demo.cpp sim.cc
 
 # Add on the sources for libraries
 SRCS := ${SRCS}
@@ -139,5 +139,5 @@ clean:
 # Dependencies. Badly over included, but there were just too many problems
 # using makedepend and sharing the makefiles.
 
-${OBJS} :  demo.h
+${OBJS} :  demo.h sim.hh
 

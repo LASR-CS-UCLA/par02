@@ -10,6 +10,8 @@
 #include <stdlib.h>
 #include <math.h>  // MHR added for cos() sin() functions
 #include "/usr/local/include/Kyra/engine/kyra.h"
+#include "sim.hh"
+#include <list>
 
 // Include the automatically generated header by the graphics tool
 #include "demo.h"
@@ -25,9 +27,10 @@ const double SHADOW_DISTANCE = 4.0;
 // MHR
 const int SPEED = 3; // No. of pixels each particle moves
 
+
 // A structure to store a sim's data.  Should really be a class, but that's
 // already been done by Shane.  For the sake of a quick demo, here's a struct
-struct Sim
+struct Player
 {
   KrSprite* particle;
   KrSprite* shadow;
@@ -56,11 +59,12 @@ Uint32 TimerCallback(Uint32 interval)
 
 void createSims(KrSpriteResource* particleRes, 
 		KrEngine* engine, 
-		GlCircleList< Sim > *sims)
+		list< Sim > *sims)
 {
-  GlRandom random;
+  // GlRandom random;
   for (int i=0; i<10; i++)
     {
+      /*
       int x, y;
       Sim sim;
 
@@ -91,14 +95,17 @@ void createSims(KrSpriteResource* particleRes,
       colorXForm.SetBlue( random.Rand( 256 ), 0 );
 
       sim.particle->SetColor( colorXForm );
-
-      sims->PushBack( sim );
+      */
+      
+      Sim sim( particleRes, engine );
+      sims->push_back( sim );
+      
     }
 }
 
 void createPlayer(KrSpriteResource* particleRes, 
 		  KrEngine* engine,
-		  Sim* player)
+		  Player* player)
 {
   int x, y;
 
@@ -145,10 +152,10 @@ void createPlayer(KrSpriteResource* particleRes,
 int main( int argc, char *argv[] )
 {
   // Our single keyboard-controlled player in this example
-  Sim player;
+  Player player;
 
   // linked list for our spell effects.
-  GlCircleList< Sim > sims;
+  list< Sim > sims;
   // A random number generator.
   GlRandom random;
 
@@ -297,6 +304,7 @@ int main( int argc, char *argv[] )
 	    GlCircleListIterator< Sim > it( sims );
 	    for( it.Begin(); !it.Done(); it.Next() )
 	      {
+		/*
 		KrSprite* particle = it.Current().particle;
 
 		// This particle stays on the stage. So
@@ -324,6 +332,8 @@ int main( int argc, char *argv[] )
 		  it.Current().y = SCREENY;
 		particle->SetPos( (int) it.Current().x,
 				  (int) it.Current().y );
+		*/
+		it.Current().update();
 	      }
 
 	    engine->Draw();
