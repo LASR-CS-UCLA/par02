@@ -22,7 +22,7 @@
 #include "mpi.h"
 
 #define MAX_ROUNDS 10
-#define METRIC_FOR_LOAD_BALANCING 2
+#define METRIC_FOR_LOAD_BALANCING 1
 /* Metric for deciding what algorithm to use for load balancing
  * 1 -- Proximity Metric
  * 2 -- Bounding Box
@@ -273,22 +273,22 @@ int not_increases(double x,double y,Sim **sarr,int n)
 			asnx=miny;
 			asny=minx;
 		}
-		if(sarr[i]->get_x() <= maxx)
+		if(sarr[i]->get_x() > maxx)
 		{
 			maxx=sarr[i]->get_x();
 			assy=sarr[i]->get_y();
 		}
-		if(sarr[i]->get_y() <= maxy)
+		if(sarr[i]->get_y() > maxy)
 		{
 			maxy=sarr[i]->get_y();
 			assx=sarr[i]->get_x();
 		}
-		if(sarr[i]->get_x() >= minx)
+		if(sarr[i]->get_x() < minx)
 		{
 			minx=sarr[i]->get_x();
 			asny=sarr[i]->get_y();
 		}
-		if(sarr[i]->get_y() <= miny)
+		if(sarr[i]->get_y() < miny)
 		{
 			miny=sarr[i]->get_y();
 			asnx=sarr[i]->get_x();
@@ -318,25 +318,27 @@ void recompute(struct bounding_box *b,Sim **sarr,int n)
 		{
 			minx=sarr[0]->get_x();
 			miny=sarr[0]->get_y();
+			maxx=sarr[0]->get_x();
+			maxy=sarr[0]->get_y();
 			asnx=miny;
 			asny=minx;
 		}
-		if(sarr[i]->get_x() <= maxx)
+		if(sarr[i]->get_x() > maxx)
 		{
 			maxx=sarr[i]->get_x();
 			assy=sarr[i]->get_y();
 		}
-		if(sarr[i]->get_y() <= maxy)
+		if(sarr[i]->get_y() > maxy)
 		{
 			maxy=sarr[i]->get_y();
 			assx=sarr[i]->get_x();
 		}
-		if(sarr[i]->get_x() >= minx)
+		if(sarr[i]->get_x() < minx)
 		{
 			minx=sarr[i]->get_x();
 			asny=sarr[i]->get_y();
 		}
-		if(sarr[i]->get_y() <= miny)
+		if(sarr[i]->get_y() < miny)
 		{
 			miny=sarr[i]->get_y();
 			asnx=sarr[i]->get_x();
@@ -442,12 +444,12 @@ void createSims(KrSpriteResource* particleRes,
       sim.particle->SetColor( colorXForm );
       */
       
-      x = (double) random.Rand( SCREEN_SIZE_X );
-      y = (double) random.Rand( SCREEN_SIZE_Y );
-      theta = (double) random.Rand( MAX_RGB_VALUE ) * 2 * M_PI / MAX_RGB_VALUE;
-      r = random.Rand( MAX_RGB_VALUE ) + 10;
-      g = random.Rand( MAX_RGB_VALUE ) + 10;
-      b = random.Rand( MAX_RGB_VALUE ) + 10;
+      x = (double) (rand()% SCREEN_SIZE_X);
+      y = (double) (rand()% SCREEN_SIZE_Y);
+      theta = ((double) (rand()% MAX_RGB_VALUE) ) * 2 * M_PI / MAX_RGB_VALUE;
+      r = (rand()% MAX_RGB_VALUE ) + 10;
+      g = (rand()% MAX_RGB_VALUE ) + 10;
+      b = (rand()% MAX_RGB_VALUE ) + 10;
       Sim* sim = new Sim( x, 
 			  y,
 			  theta,
@@ -472,8 +474,8 @@ void createPlayer(KrSpriteResource* particleRes,
 
   // The offsets are measured in pixels, and 
   // measured in the source tga file.
-  x = SCREEN_SIZE_X / 2;	
-  y = SCREEN_SIZE_Y / 2;
+  x = rand() % SCREEN_SIZE_X;	
+  y = rand() % SCREEN_SIZE_Y;
 
   // Create the sim
   player->x = (double) x;
@@ -500,6 +502,8 @@ void createPlayer(KrSpriteResource* particleRes,
 
   player->particle->SetColor( colorXForm );
 
+  // player->particle->SetScale( 2, 1, 0 );
+  
   // Transform the color
   KrColorTransform black;
 
@@ -630,9 +634,6 @@ int main( int argc, char *argv[] )
 	disp[6]=add[7]-add[0];
 	disp[7]=add[8]-add[0];
 
-	if(my_rank==0)
-		for(i=0;i<8;i++)
-			printf("Disp %d:%d\n",i,disp[i]);
 	
 	MPI_Type_struct(8,blength,disp,stype,&new_sim_type);
 	MPI_Type_commit(&new_sim_type);
@@ -647,7 +648,7 @@ int main( int argc, char *argv[] )
 	req = (MPI_Request *)malloc(p*sizeof(MPI_Request));
 	rep = (MPI_Request *)malloc(p*sizeof(MPI_Request));
   
-	sleep(my_rank);
+	sleep(2*my_rank);
   /*******************************/
 	
   
@@ -658,7 +659,7 @@ int main( int argc, char *argv[] )
     numsims = atoi(argv[1]);
   }
 
-  srand( time ( NULL ) );
+  srand( my_rank /*time ( NULL )*/ );
 
   bool coast = false;
   bool speedup = false;
@@ -715,7 +716,7 @@ int main( int argc, char *argv[] )
   Sim** sims;
   sims = new Sim*[4*numsims]; // Just to make the array limits safe
 
-  if(my_rank==0)
+  if((my_rank%2)==0)
 	capacity_limit-=2;
   else 
 	capacity_limit+=2;
@@ -725,8 +726,8 @@ int main( int argc, char *argv[] )
   KrBoxResource* boxRes;
   boxRes = new KrBoxResource( "", BOUNDING_BOX, BOUNDING_BOX, &gray, 1, 0);
   engine->Vault()->AddResource(boxRes);
-
-  KrBox *box = new KrBox(boxRes);
+  
+  KrBox *box = new KrBox( boxRes );
   engine->Tree()->AddNode( 0, box);
 
   createPlayer(particleRes, engine, &player);
@@ -745,7 +746,6 @@ int main( int argc, char *argv[] )
 	
 	MPI_Barrier(MPI_COMM_WORLD);
 
-	printf("%d : Crossed the first barrier\n",my_rank);
 	
 	if(METRIC_FOR_LOAD_BALANCING == 1)
 	{
@@ -815,7 +815,6 @@ int main( int argc, char *argv[] )
 			regulate(&bregions[i]);
 		}
 	}
-	printf("%d : Crossed the second barrier\n",my_rank);
 	
   /*********************************/
 	
@@ -1010,9 +1009,8 @@ int main( int argc, char *argv[] )
 	    player.shadow->SetPos( (int) (player.x - player.xShadowAdj),
 				   (int) (player.y - player.yShadowAdj));
 
-	    // Make the bounding box follow the player
-	    int boxAdj = BOUNDING_BOX / 2;
-	    box->SetPos( (int) player.x - boxAdj, (int) player.y - boxAdj);
+		int boxAdj = BOUNDING_BOX / 2;
+		box->SetPos( (int) player.x - boxAdj, (int) player.y - boxAdj );
 
 	    // Walk the list and move the particles
 	    //	    GlCircleListIterator< Sim > it( sims );
@@ -1267,7 +1265,7 @@ int main( int argc, char *argv[] )
 								mysim_sent.colorB=simarray[j]->get_colorB();
 								
 								MPI_Isend(&mysim_sent,1,new_sim_type,target[j],tag,MPI_COMM_WORLD,&req[j]);
-								printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
+								//printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
 								//printf("%d : Sending sim number %d to %d\n",my_rank,j,target[j]);
 								count[target[j]]++;
 								delete sims[j];
@@ -1320,7 +1318,7 @@ int main( int argc, char *argv[] )
 						MPI_Type_commit(&new_sim_type);
 					
 						MPI_Recv(&mysim_recv[rscount],1,new_sim_type,j,tag,MPI_COMM_WORLD,&stat);
-						printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
+						//printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
 						rscount++;
 					}
 				}
@@ -1364,19 +1362,19 @@ int main( int argc, char *argv[] )
 							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
 						else
 							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
-						printf("%d : Received sim (%d,%d,%d)\n",my_rank,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
+						//printf("%d : Received sim (%d,%d,%d)\n",my_rank,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
 						sim_count++;
 					}
 					/*break;
 				}
 			}*/
-			printf("Sim Stats for %d\n----------------\n\n",my_rank);
+			/*printf("Sim Stats for %d\n----------------\n\n",my_rank);
 			printf("%d : Sim count = %d\n",my_rank,sim_count);
 			for(j=0;j<sim_count;j++)
 			{
 				printf("X : %f\n",simarray[j]->get_x());
 				printf("Y : %f\n",simarray[j]->get_y());
-			}
+			}*/
 		}
 		numsims=sim_count;
 	  }
@@ -1419,15 +1417,31 @@ int main( int argc, char *argv[] )
 		position_y = player.y;
 		positionx[my_rank]=position_x;
 		positiony[my_rank]=position_y;
+		
 		my_box[0]=bregions[my_rank].x1=bregions[my_rank].x1+position_x-oldx;
 		my_box[1]=bregions[my_rank].y1=bregions[my_rank].y1+position_y-oldy;
 		my_box[2]=bregions[my_rank].x2=bregions[my_rank].x2+position_x-oldx;
 		my_box[3]=bregions[my_rank].y2=bregions[my_rank].y2+position_y-oldy;
+	    
+
+		/*my_box[0]=bregions[my_rank].x1=mybox.x1+position_x-oldx;
+		my_box[1]=bregions[my_rank].y1=mybox.y1+position_y-oldy;
+		my_box[2]=bregions[my_rank].x2=mybox.x2+position_x-oldx;
+		my_box[3]=bregions[my_rank].y2=mybox.y2+position_y-oldy;
+		*/
 		make_bounding_box(&mybox,my_box);
 		regions[my_rank][0]=bregions[my_rank].x1;
 		regions[my_rank][1]=bregions[my_rank].y1;
 		regions[my_rank][2]=bregions[my_rank].x2;
 		regions[my_rank][3]=bregions[my_rank].y2;
+		printf("%d x %d bounding box\n",abs((int)(bregions[my_rank].x1-bregions[my_rank].x2)),
+						abs((int)(bregions[my_rank].y1-bregions[my_rank].y2)));
+		/*boxRes = new KrBoxResource( "", (abs((int)(bregions[my_rank].x1-bregions[my_rank].x2)))/4,
+						(abs((int)(bregions[my_rank].y1-bregions[my_rank].y2)))/4, &gray, 1, 0);
+		box = new KrBox(boxRes);
+		engine->Tree()->AddNode( 0, box );
+		box->SetPos(bregions[my_rank].x1,bregions[my_rank].y1);
+		*/
 		for(i=0;i<p;i++)
 		{
 			MPI_Bcast(&positionx[i],1,MPI_DOUBLE,i,MPI_COMM_WORLD);
@@ -1441,7 +1455,6 @@ int main( int argc, char *argv[] )
 			make_bounding_box(&bregions[i],regions[i]);
 			regulate(&bregions[i]);
 		}
-
 		// Start the protocol. First decide which sims to send to other players.
 		// Send sims if they lie in the overlapping region.
 		// Accept sims only if your bounding box size deos not increase.
@@ -1578,6 +1591,8 @@ int main( int argc, char *argv[] )
 				{
 					if(other_count>=count)
 						break;
+					if(simarray[j]==NULL)
+						continue;
 					if(recv_acc[other_count++]==tcount/2)
 					{
 						mysim_sent.pos_x=simarray[j]->get_x();
@@ -1593,7 +1608,7 @@ int main( int argc, char *argv[] )
 						mysim_sent.colorB=simarray[j]->get_colorB();
 								
 						MPI_Isend(&mysim_sent,1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&req[j]);
-						printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
+						//printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
 						
 						delete sims[j];
 						simarray[j]=NULL;
@@ -1644,7 +1659,7 @@ int main( int argc, char *argv[] )
 				MPI_Type_commit(&new_sim_type);
 					
 				MPI_Recv(&mysim_recv[rscount],1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&stat);
-				printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
+				//printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
 				rscount++;
 			}
 		}	
@@ -1675,17 +1690,15 @@ int main( int argc, char *argv[] )
 				simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
 			else
 				simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
-			printf("received sim\n");
 			sim_count++;
 		}	
 	
-		printf("%d : Current sim-count = %d\n",my_rank,sim_count);
-		printf("Sim Stats for %d\n----------------\n\n",my_rank);
+		/*printf("Sim Stats for %d\n----------------\n\n",my_rank);
 		for(j=0;j<sim_count;j++)
 		{
 			printf("X : %f\n",simarray[j]->get_x());
 			printf("Y : %f\n",simarray[j]->get_y());
-		}
+		}*/
 		
 		free(recv_buf);
 		free(accept_list);
@@ -1693,11 +1706,19 @@ int main( int argc, char *argv[] )
 		free(sim_mask);
 		free(recv_acc);
 	  
-		recompute(&mybox,simarray,sim_count);
+		//recompute(&mybox,simarray,sim_count);
+		//regulate(&mybox);
 		numsims=sim_count;
+	    //engine->Tree()->DeleteNode( box);
+	    /*delete box;	
+	    delete boxRes;*/
 	  }
-
-
+	 
+      if(capacity_limit<numsims)
+			  capacity_limit = numsims + 2;
+	  else
+			  capacity_limit = numsims - 2;
+	  
 	  }
 	  break;
 
