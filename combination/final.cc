@@ -1055,7 +1055,7 @@ int main( int argc, char *argv[] )
 	    player.it_flag = playerSim.is_it();
 	    it_flag = player.it_flag;
 
-	    engine->Draw();
+		engine->Draw();
 	  
 	  if(METRIC_FOR_LOAD_BALANCING == 1)
 	  {
@@ -1356,6 +1356,7 @@ int main( int argc, char *argv[] )
 							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
 						else
 							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
+						printf("received sim\n");
 						sim_count++;
 					}
 					/*break;
@@ -1664,6 +1665,7 @@ int main( int argc, char *argv[] )
 				simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
 			else
 				simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
+			printf("received sim\n");
 			sim_count++;
 		}	
 	
