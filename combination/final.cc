@@ -1575,6 +1575,8 @@ int main( int argc, char *argv[] )
 						mysim_sent.colorB=simarray[j]->get_colorB();
 								
 						MPI_Isend(&mysim_sent,1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&req[j]);
+						
+						delete sims[j];
 						simarray[j]=NULL;
 						sim_count--;
 					}
@@ -1650,9 +1652,9 @@ int main( int argc, char *argv[] )
 			simarray[sim_count]->colorG=mysim_recv[j].colorG;
 			simarray[sim_count]->colorB=mysim_recv[j].colorB;*/
 			if(mysim_recv[j].it_flag=='1')
-				simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
+				simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
 			else
-				simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
+				simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
 			sim_count++;
 		}	
 	

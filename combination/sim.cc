@@ -276,8 +276,11 @@ Sim::Sim(const Sim* sim_,
 
 Sim::~Sim()
   {
-    if (draws)
-    engine->Tree()->DeleteNode( particle );
+    if (draws) {
+      particle->SetColor( white );
+      engine->Tree()->DeleteNode( particle );
+      engine->Tree()->DeleteNode( shadow );
+    }
   }
 
 double Sim::distance(Sim* neighbor)
