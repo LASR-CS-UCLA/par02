@@ -221,12 +221,32 @@ int count(int *target,int num,int id)
 	return counter;
 }
 
-int not_increases(struct bounding_box *b,double x,double y,Sim *sarr)
+int not_increases(struct bounding_box *b,double x,double y,Sim *sarr,int n,int pos)
 {
-	// Check if sim is further than the furthest sim currently in sarr.
-	// If yes, decline this.
-	// If no, accept.
-	if()
+	int i;
+	int maxx=0,maxy=0;
+	int tx,ty;
+	/*if(pos==1)
+	{
+		for(i=0;i<n;i++)
+		{
+			if(sarr[i]->get_x() <= maxx)
+				maxx=sarr[i]->get_x();
+			if(sarr[i]->get_y() <= maxy)
+				maxy=sarr[i]->get_y();
+		}
+		if(x < maxx && y < maxy)
+			return 0;
+		if(x >= maxx && y >= maxy)
+			return 1;
+		tx=x-maxx;
+		ty=y-maxy;
+		if(tx+ty < 0)
+			return 0;
+		else
+			return 1;
+	}*/
+	return 1;
 }
 
 
@@ -685,6 +705,7 @@ main(int argc, char *argv[])
 		int accept_count=0;
 		int *accept_list;
 		int *sim_mask;
+		int *recv_acc;
 		double oldx = position_x
 		double oldy = position_y;
 		double *recv_buf;
@@ -693,6 +714,7 @@ main(int argc, char *argv[])
 		accept_list=(double*)malloc(1000*sizeof(double));
 		temp_sim_index=(double *)malloc(2*sim_count*sizeof(double));
 		sim_mask=(int *)malloc(sim_count*sizeof(int));
+		recv_acc=(int *)malloc(sim_count*sizeof(int));
 		
 		for(i=0; i < sim_count; i++)
 		{
@@ -788,17 +810,52 @@ main(int argc, char *argv[])
 			accept_count=0;
 			if(!(count==1 && recv_buf[0]==-1))
 			{
+				int position;
 				for(j=0;j<count;j=j+2)
 				{
-					if(not_increases(&temp_box,recv_buf[j],recv_buf[j+1]))
+					if(present(mybox.x1,mybox.y1,bregions[i]))
+						position=1;
+					if(present(mybox.x1,mybox.y2,bregions[i]))
+						position=2;
+					if(present(mybox.x2,mybox.y1,bregions[i]))
+						position=3;
+					if(present(mybox.x2,mybox.y2,bregions[i]))
+						position=4;
+					if(not_increases(&temp_box,recv_buf[j],recv_buf[j+1],simarray,sim_count,position))
 						accept_list[accept_count++]=j/2;
 				}
+				MPI_Isend(accept_list,accept_count,MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
 			}
-			MPI_Isend(accept_list,accept_count,MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
 		}
 	
 		MPI_Barrier(MPI_COMM_WORLD);
-		
+	
+		for(i=0;i<p;i++)
+		{
+			if(i==my_rank)
+				continue;
+			if(overlap(mybox,bregions[i]) == 0)
+				continue;
+			MPI_Recv(recv_acc,1000,MPI_INT,i,tag+50,MPI_COMM_WORLD,&status[i]);
+			MPI_Get_count(&status[i],MPI_INT,&count);
+			tcount=0;
+			other_count=0;
+			for(j=0;j<sim_count;j++)
+			{
+				if(sim_mask[j]==i)
+				{
+					if(recv_acc[other_count++]==tcount/2)
+					{
+						// construct the sim and send it
+						MPI_Isend();
+					}
+					tcount+=2;
+				}
+			}
+		}
+
+		// Wait for sims to arrive
+			
 	  }
 
 	}
