@@ -307,6 +307,7 @@ main(int argc, char *argv[])
 	int *flag;
 	char temp[]="local_box_data.";
 	char temp_str[10];
+	Sim test_sim[20];
 	
 	my_sim mysim_sent;
 	my_sim *mysim_recv;
@@ -380,12 +381,48 @@ main(int argc, char *argv[])
 	pt=fopen(strcat(temp,myrank),"r");
 	
 	fscanf(pt,"%d",&sim_count);
-	dist=(double *)malloc(sim_count*sizeof(double));
+	dist = (double *)malloc(sim_count*sizeof(double));
 	target = (int *)malloc(sim_count*sizeof(int));
 	
-	for(i=0;i<sim_count;i++)
-		simarray[i]=simlist->pop_front();
-		
+	//for(i=0;i<sim_count;i++)
+	//	simarray[i]=simlist->pop_front();
+
+	// Creating some sims
+	
+	if(my_rank==0)
+	{
+		sim_count=5;
+		test_sim[0]=Sim(2.2,1.5,0.1,10.0,true,40,20,50,NULL,NULL,true);
+		test_sim[1]=Sim(1.24,6.5,1.9,20.0,false,80,10,32,NULL,NULL,true);
+		test_sim[2]=Sim(7.9,0.2,1.1,15.0,false,22,77,6,NULL,NULL,true);
+		test_sim[3]=Sim(3.56,32.1,0.54,5.3,false,63,44,99,NULL,NULL,true);
+		test_sim[4]=Sim(2.6,10.45,2.34,25.1,false,33,19,12,NULL,NULL,true);
+
+		simarray[0]=&test_sim[0];
+		simarray[1]=&test_sim[1];
+		simarray[2]=&test_sim[2];
+		simarray[3]=&test_sim[3];
+		simarray[4]=&test_sim[4];
+	}
+	if(my_rank==1)
+	{
+		sim_count=2;
+		test_sim[0]=Sim(7.1,6.6,1.0,9.1,false,10,62,7,NULL,NULL,true);
+		test_sim[1]=Sim(8.67,1.0,2.3,45.3,false,51,22,43,NULL,NULL,true);
+
+		simarray[0]=&test_sim[0];
+		simarray[1]=&test_sim[1];
+	}
+	if(my_rank==2)
+	{
+		sim_count=2;
+		test_sim[0]=Sim(2.6,5.1,0.5,81.0,false,74,12,43,NULL,NULL,true);
+		test_sim[1]=Sim(4.32,10.4,3.1,2.3,false,75,2,61,NULL,NULL,true);
+
+		simarray[0]=&test_sim[0];
+		simarray[1]=&test_sim[1];
+	}
+
 	if(CENTRALIZED == 1)
 	{
 		simcount=(int *)malloc(p*sizeof(int));
@@ -467,7 +504,7 @@ main(int argc, char *argv[])
 		/**** Lock step function -- SIM CALCULATIONS ****/
 	
 		for(i=0;i<sim_count;i++)
-			simarray[i]->update();   /***   GET THIS FROM SHANE  ***/
+			simarray[i]->update();
 		position_x = calc_player_pos_x();
 		position_y = calc_player_pos_y();
 		positionx[my_rank]=position_x;
