@@ -22,7 +22,7 @@
 #include "mpi.h"
 
 #define MAX_ROUNDS 10
-#define METRIC_FOR_LOAD_BALANCING 2
+#define METRIC_FOR_LOAD_BALANCING 1
 /* Metric for deciding what algorithm to use for load balancing
  * 1 -- Proximity Metric
  * 2 -- Bounding Box
@@ -542,7 +542,7 @@ int main( int argc, char *argv[] )
 	int sim_count;					/**** Number of sims owned ****/
 	int *simcount;					/**** Sim counts of all players
 										  Above option needed only for centralized case ****/
-	int capacity_limit = 3;			/**** Maximum number of sims that the player is able to handle ****/
+	int capacity_limit = 20;			/**** Maximum number of sims that the player is able to handle ****/
 	double position_x;					/**** X-coordinate of player in space ****/
 	double position_y;					/**** Y-coordinate of player in space ****/
 	double *positionx;					/**** X-coordinates of other players ****/
@@ -704,8 +704,15 @@ int main( int argc, char *argv[] )
   gray.Set( 128, 128, 128 );
   grayAlpha.Set( 128, 128, 128, 128 );
 
+  capacity_limit=numsims;
+
   Sim** sims;
   sims = new Sim*[4*numsims]; // Just to make the array limits safe
+
+  if(my_rank==0)
+	capacity_limit-=2;
+  else 
+	capacity_limit+=2;
 
   int v_x, v_y;
 
@@ -1256,6 +1263,7 @@ int main( int argc, char *argv[] )
 								MPI_Isend(&mysim_sent,1,new_sim_type,target[j],tag,MPI_COMM_WORLD,&req[j]);
 								//printf("%d : Sending sim number %d to %d\n",my_rank,j,target[j]);
 								count[target[j]]++;
+								delete sims[j];
 								simarray[j]=NULL;
 								sim_count--;
 							}
@@ -1345,15 +1353,16 @@ int main( int argc, char *argv[] )
 						simarray[sim_count]->colorB=mysim_recv[j].colorB;*/
 
 						if(mysim_recv[j].it_flag=='1')
-							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
+							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
 						else
-							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
+							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
 						sim_count++;
 					}
 					/*break;
 				}
 			}*/
 			printf("Sim Stats for %d\n----------------\n\n",my_rank);
+			printf("%d : Sim count = %d\n",my_rank,sim_count);
 			for(j=0;j<sim_count;j++)
 			{
 				printf("X : %f\n",simarray[j]->get_x());
