@@ -8,7 +8,7 @@
 #include <iostream.h>
 #include <stdio.h>
 #include <string.h>
-
+#include <unistd.h>
 #include "SDL.h"
 #include <stdlib.h>
 #include <math.h>  // MHR added for cos() sin() functions
@@ -22,7 +22,7 @@
 #include "mpi.h"
 
 #define MAX_ROUNDS 10
-#define METRIC_FOR_LOAD_BALANCING 1
+#define METRIC_FOR_LOAD_BALANCING 2
 /* Metric for deciding what algorithm to use for load balancing
  * 1 -- Proximity Metric
  * 2 -- Bounding Box
@@ -568,7 +568,7 @@ int main( int argc, char *argv[] )
 	Sim *test_sim;
 	
 	my_sim mysim_sent;
-	my_sim *mysim_recv;
+	my_sim mysim_recv[500];
 	int blength[8];
 	MPI_Aint add[9];
 	MPI_Aint disp[8];
@@ -622,18 +622,22 @@ int main( int argc, char *argv[] )
 	MPI_Address(&(mysim_sent.colorB),&add[8]);
 
 	disp[0]=add[1]-add[0];
-	disp[1]=add[2]-add[1];
-	disp[2]=add[3]-add[2];
-	disp[3]=add[4]-add[3];
-	disp[4]=add[5]-add[4];
-	disp[5]=add[6]-add[5];
-	disp[6]=add[7]-add[6];
-	disp[7]=add[8]-add[7];
+	disp[1]=add[2]-add[0];
+	disp[2]=add[3]-add[0];
+	disp[3]=add[4]-add[0];
+	disp[4]=add[5]-add[0];
+	disp[5]=add[6]-add[0];
+	disp[6]=add[7]-add[0];
+	disp[7]=add[8]-add[0];
 
+	if(my_rank==0)
+		for(i=0;i<8;i++)
+			printf("Disp %d:%d\n",i,disp[i]);
+	
 	MPI_Type_struct(8,blength,disp,stype,&new_sim_type);
 	MPI_Type_commit(&new_sim_type);
 					
-	mysim_recv=(my_sim *)malloc(p*sizeof(my_sim));
+	//mysim_recv=(my_sim *)malloc(p*sizeof(my_sim));
 	positionx = (double *)malloc(p*sizeof(double));
 	positiony = (double *)malloc(p*sizeof(double));
 	mask = (int *)malloc(p*sizeof(int));
@@ -642,6 +646,8 @@ int main( int argc, char *argv[] )
 	status = (MPI_Status *)malloc(p*sizeof(MPI_Status));
 	req = (MPI_Request *)malloc(p*sizeof(MPI_Request));
 	rep = (MPI_Request *)malloc(p*sizeof(MPI_Request));
+  
+	sleep(my_rank);
   /*******************************/
 	
   
@@ -1233,13 +1239,13 @@ int main( int argc, char *argv[] )
 					MPI_Address(&(mysim_sent.colorB),&add[8]);
 
 					disp[0]=add[1]-add[0];
-					disp[1]=add[2]-add[1];
-					disp[2]=add[3]-add[2];
-					disp[3]=add[4]-add[3];
-					disp[4]=add[5]-add[4];
-					disp[5]=add[6]-add[5];
-					disp[6]=add[7]-add[6];
-					disp[7]=add[8]-add[7];
+					disp[1]=add[2]-add[0];
+					disp[2]=add[3]-add[0];
+					disp[3]=add[4]-add[0];
+					disp[4]=add[5]-add[0];
+					disp[5]=add[6]-add[0];
+					disp[6]=add[7]-add[0];
+					disp[7]=add[8]-add[0];
 				
 					MPI_Type_struct(8,blength,disp,stype,&new_sim_type);
 					MPI_Type_commit(&new_sim_type);
@@ -1261,6 +1267,7 @@ int main( int argc, char *argv[] )
 								mysim_sent.colorB=simarray[j]->get_colorB();
 								
 								MPI_Isend(&mysim_sent,1,new_sim_type,target[j],tag,MPI_COMM_WORLD,&req[j]);
+								printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
 								//printf("%d : Sending sim number %d to %d\n",my_rank,j,target[j]);
 								count[target[j]]++;
 								delete sims[j];
@@ -1301,18 +1308,19 @@ int main( int argc, char *argv[] )
 						MPI_Address(&(mysim_recv[rscount].colorB),&add[8]);
 
 						disp[0]=add[1]-add[0];
-						disp[1]=add[2]-add[1];
-						disp[2]=add[3]-add[2];
-						disp[3]=add[4]-add[3];
-						disp[4]=add[5]-add[4];
-						disp[5]=add[6]-add[5];
-						disp[6]=add[7]-add[6];
-						disp[7]=add[8]-add[7];
-				
+						disp[1]=add[2]-add[0];
+						disp[2]=add[3]-add[0];
+						disp[3]=add[4]-add[0];
+						disp[4]=add[5]-add[0];
+						disp[5]=add[6]-add[0];
+						disp[6]=add[7]-add[0];
+						disp[7]=add[8]-add[0];
+						
 						MPI_Type_struct(8,blength,disp,stype,&new_sim_type);
 						MPI_Type_commit(&new_sim_type);
 					
 						MPI_Recv(&mysim_recv[rscount],1,new_sim_type,j,tag,MPI_COMM_WORLD,&stat);
+						printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
 						rscount++;
 					}
 				}
@@ -1356,7 +1364,7 @@ int main( int argc, char *argv[] )
 							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
 						else
 							simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,particleRes,engine,true);
-						printf("received sim\n");
+						printf("%d : Received sim (%d,%d,%d)\n",my_rank,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
 						sim_count++;
 					}
 					/*break;
@@ -1552,13 +1560,13 @@ int main( int argc, char *argv[] )
 			MPI_Address(&(mysim_sent.colorB),&add[8]);
 
 			disp[0]=add[1]-add[0];
-			disp[1]=add[2]-add[1];
-			disp[2]=add[3]-add[2];
-			disp[3]=add[4]-add[3];
-			disp[4]=add[5]-add[4];
-			disp[5]=add[6]-add[5];
-			disp[6]=add[7]-add[6];
-			disp[7]=add[8]-add[7];
+			disp[1]=add[2]-add[0];
+			disp[2]=add[3]-add[0];
+			disp[3]=add[4]-add[0];
+			disp[4]=add[5]-add[0];
+			disp[5]=add[6]-add[0];
+			disp[6]=add[7]-add[0];
+			disp[7]=add[8]-add[0];
 			
 			MPI_Type_struct(8,blength,disp,stype,&new_sim_type);
 			MPI_Type_commit(&new_sim_type);
@@ -1585,6 +1593,7 @@ int main( int argc, char *argv[] )
 						mysim_sent.colorB=simarray[j]->get_colorB();
 								
 						MPI_Isend(&mysim_sent,1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&req[j]);
+						printf("%d : Sent sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_sent.pos_x,mysim_sent.pos_y,mysim_sent.head_theta,mysim_sent.vel_s,mysim_sent.it_flag,mysim_sent.colorR,mysim_sent.colorG,mysim_sent.colorB);
 						
 						delete sims[j];
 						simarray[j]=NULL;
@@ -1623,18 +1632,19 @@ int main( int argc, char *argv[] )
 				MPI_Address(&(mysim_recv[rscount].colorB),&add[8]);
 
 				disp[0]=add[1]-add[0];
-				disp[1]=add[2]-add[1];
-				disp[2]=add[3]-add[2];
-				disp[3]=add[4]-add[3];
-				disp[4]=add[5]-add[4];
-				disp[5]=add[6]-add[5];
-				disp[6]=add[7]-add[6];
-				disp[7]=add[8]-add[7];
+				disp[1]=add[2]-add[0];
+				disp[2]=add[3]-add[0];
+				disp[3]=add[4]-add[0];
+				disp[4]=add[5]-add[0];
+				disp[5]=add[6]-add[0];
+				disp[6]=add[7]-add[0];
+				disp[7]=add[8]-add[0];
 				
 				MPI_Type_struct(8,blength,disp,stype,&new_sim_type);
 				MPI_Type_commit(&new_sim_type);
 					
 				MPI_Recv(&mysim_recv[rscount],1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&stat);
+				printf("%d : Received sim just after (%f,%f,%f,%f,%c,%d,%d,%d)\n",my_rank,mysim_recv[rscount].pos_x,mysim_recv[rscount].pos_y,mysim_recv[rscount].head_theta,mysim_recv[rscount].vel_s,mysim_recv[rscount].it_flag,mysim_recv[rscount].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB);
 				rscount++;
 			}
 		}	

@@ -642,7 +642,8 @@ void Sim::finalize_update() {
   if(draws) {
 
     cout << "drawing sim" << endl;
-
+	cout << colorR << ":" << colorG << ":" << colorB << "\n";
+	
     if(flash==1)
       flash = 0;
 
@@ -664,10 +665,12 @@ void Sim::finalize_update() {
       flash++;
     }
 
+	cout << "Going to return from DRAW\n";
     particle->SetPos( (int) pos_x, (int) pos_y );
     shadow->SetPos( (int) (pos_x - (SHADOW_DISTANCE * cos(head_theta))),
 		    (int) (pos_y - (SHADOW_DISTANCE * sin(head_theta))) );
   }
+  cout << "Returning from DRAW\n";
   return;
 }
 
