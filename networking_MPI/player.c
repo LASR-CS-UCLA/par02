@@ -677,6 +677,8 @@ main(int argc, char *argv[])
 		int *sim_mask;
 		double oldx = position_x
 		double oldy = position_y;
+		double *recv_buf;
+		recv_buf=(double*)malloc(1000*sizeof(double));
 		temp_sim_index=(double *)malloc(2*sim_count*sizeof(double));
 		sim_mask=(int *)malloc(sim_count*sizeof(int));
 		
@@ -745,7 +747,6 @@ main(int argc, char *argv[])
 			if(overlap(mybox,bregions[i]) == 0)
 			{
 				temp_sim_index[0]=-1;
-				temp_sim_index[1]=-1;
 				MPI_Isend(temp_sim_index,1,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&req[i]);
 				continue;
 			}
@@ -765,8 +766,37 @@ main(int argc, char *argv[])
 		{
 			if(i==my_rank)
 				continue;
-			MPI_Irecv()
+			// Use blocking send because packets will already have been sent out anyway,
+			// assuming all processes are still alive
+			MPI_Recv(recv_buf,1000,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&rep[i]);
 		}
+		
+		while(1)
+		{
+			for(j=0;j<p;j++)
+			{
+				if(j==my_rank)
+					continue;
+				MPI_Test(&rep[j],&flag[j],&status[j]);
+				if(flag[j]==0)
+					wait_flag=0;
+				else
+					wait_flag=1;
+			}
+			if(wait_flag==1)
+			{
+				for(i=0;i<p;i++)
+				{
+					MPI_Get_count(&status[j],MPI_DOUBLE,&count);
+					if(count==1 && recv_buf[0]==-1)
+						continue;
+					// otherwise process the obtained sim data
+					// and decide whether to accept them or not
+				}
+				break;
+			}
+		}
+			// Semaphore Ends here
 		
 	  }
 
