@@ -303,6 +303,7 @@ main(int argc, char *argv[])
 	
 	Sim *simarray[500];
 	MPI_Status *status;
+	MPI_Status stat;
 	MPI_Request *req,rep;
 	
 	stype[0]=MPI_DOUBLE;
@@ -702,10 +703,12 @@ main(int argc, char *argv[])
 		
 		double *temp_sim_index;
 		int tcount=0;
+		int rscount=0;
 		int accept_count=0;
 		int *accept_list;
 		int *sim_mask;
 		int *recv_acc;
+		int ncount;
 		double oldx = position_x
 		double oldy = position_y;
 		double *recv_buf;
@@ -715,6 +718,9 @@ main(int argc, char *argv[])
 		temp_sim_index=(double *)malloc(2*sim_count*sizeof(double));
 		sim_mask=(int *)malloc(sim_count*sizeof(int));
 		recv_acc=(int *)malloc(sim_count*sizeof(int));
+		
+		for(i=0;i<p;i++)
+			mask[i]=0;
 		
 		for(i=0; i < sim_count; i++)
 		{
@@ -825,6 +831,8 @@ main(int argc, char *argv[])
 						accept_list[accept_count++]=j/2;
 				}
 				MPI_Isend(accept_list,accept_count,MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
+				if(accept_count==0)
+					mask[i]=-1;
 			}
 		}
 	
@@ -840,22 +848,84 @@ main(int argc, char *argv[])
 			MPI_Get_count(&status[i],MPI_INT,&count);
 			tcount=0;
 			other_count=0;
+			k=sim_count;
 			for(j=0;j<sim_count;j++)
 			{
 				if(sim_mask[j]==i)
 				{
+					if(other_count==count)
+						break;
 					if(recv_acc[other_count++]==tcount/2)
 					{
-						// construct the sim and send it
-						MPI_Isend();
+						mysim_sent.pos_x=simarray[j]->pos_x;
+						mysim_sent.temp_pos_x=simarray[j]->temp_pos_x;
+						mysim_sent.pos_y=simarray[j]->pos_y;
+						mysim_sent.temp_pos_y=simarray[j]->temp_pos_y;
+						mysim_sent.head_theta=simarray[j]->head_theta;
+						mysim_sent.temp_head_theta=simarray[j]->temp_head_theta;
+						mysim_sent.vel_s=simarray[j]->vel_s;
+						if(simarray[j]->it_flag == true)
+							mysim_sent.it_flag='1';
+						else
+							mysim_sent.it_flag='0';
+						if(simarray[j]->draws == true)
+							mysim_sent.draws='1';
+						else
+							mysim_sent.draws='0';
+						mysim_sent.colorR=simarray[j]->colorR;
+						mysim_sent.colorG=simarray[j]->colorG;
+						mysim_sent.colorB=simarray[j]->colorB;
+								
+						MPI_Isend(&mysim_sent,1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&req[j]);
+						simarray[j]=NULL;
+						sim_count--;
 					}
 					tcount+=2;
 				}
 			}
 		}
+		ncount=0;
+		for(j=0;j<k;j++)
+		{
+			if(simarray[j]!=NULL)
+				simarray[ncount++]=simarray[j];
+		}
 
-		// Wait for sims to arrive
-			
+		MPI_Barrier(MPI_COMM_WORLD);
+	
+		rscount=0;
+		for(i=0;i<p;i++)
+		{
+			if(i==my_rank)
+				continue;
+			if(mask[i]==-1)
+				continue;
+			for(j=0;j<accept_count;j++)
+				MPI_Recv(&mysim_recv[rscount++],1,new_sim_type,i,tag+100,MPI_COMM_WORLD,&stat);
+		}	
+	  
+		for(i=0;i<rscount;i++)
+		{
+			simarray[sim_count]->pos_x=mysim_recv[j].pos_x;
+			simarray[sim_count]->temp_pos_x=mysim_recv[j].temp_pos_x;
+			simarray[sim_count]->pos_y=mysim_recv[j].pos_y;
+			simarray[sim_count]->temp_pos_y=mysim_recv[j].temp_pos_y;
+			simarray[sim_count]->head_theta=mysim_recv[j].head_theta;
+			simarray[sim_count]->temp_head_theta=mysim_recv[j].temp_head_theta;
+			simarray[sim_count]->vel_s=mysim_recv[j].vel_s;
+			if(mysim_recv[j].it_flag=='1')
+				simarray[sim_count]->it_flag=true;
+			else
+				simarray[sim_count]->it_flag=false;
+			if(mysim_recv[j].draws=='1')
+				simarray[sim_count]->draws=true;
+			else
+				simarray[sim_count]->draws=false;
+			simarray[sim_count]->colorR=mysim_recv[j].colorR;
+			simarray[sim_count]->colorG=mysim_recv[j].colorG;
+			simarray[sim_count]->colorB=mysim_recv[j].colorB;
+			sim_count++;
+		}	
 	  }
 
 	}
