@@ -1,9 +1,9 @@
 NP = 3
 
-CFLAGS = -L/usr/include/SDL
+CFLAGS = -I/usr/include/SDL
 
 all: player.c
-	mpiCC player.c
+	mpiCC ${CFLAGS} player.c
 
 run: a.out
 	mpirun -c ${NP} a.out
