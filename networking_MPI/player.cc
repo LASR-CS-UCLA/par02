@@ -5,7 +5,7 @@
 #include "mpi.h"
 #include "../code/sim.cc"
 
-#define MAX_ROUNDS 10
+#define MAX_ROUNDS 1
 #define METRIC_FOR_LOAD_BALANCING 1
 /* Metric for deciding what algorithm to use for load balancing
  * 1 -- Proximity Metric
@@ -418,23 +418,23 @@ int main(int argc, char *argv[])
 	}
 	if(my_rank==1)
 	{
-		test_sim=(Sim *)malloc(2*sizeof(Sim));
-		sim_count=2;
+		test_sim=(Sim *)malloc(1*sizeof(Sim));
+		sim_count=1;
 		test_sim[0]=Sim(7.1,6.6,1.0,9.1,false,10,62,7,NULL,NULL,false);
-		test_sim[1]=Sim(8.67,1.0,2.3,45.3,false,51,22,43,NULL,NULL,false);
 
 		simarray[0]=&test_sim[0];
-		simarray[1]=&test_sim[1];
 	}
 	if(my_rank==2)
 	{
-		test_sim=(Sim *)malloc(2*sizeof(Sim));
-		sim_count=2;
+		test_sim=(Sim *)malloc(3*sizeof(Sim));
+		sim_count=3;
 		test_sim[0]=Sim(2.6,5.1,0.5,81.0,false,74,12,43,NULL,NULL,false);
 		test_sim[1]=Sim(4.32,10.4,3.1,2.3,false,75,2,61,NULL,NULL,false);
+		test_sim[2]=Sim(8.67,1.0,2.3,45.3,false,51,22,43,NULL,NULL,false);
 
 		simarray[0]=&test_sim[0];
 		simarray[1]=&test_sim[1];
+		simarray[2]=&test_sim[2];
 	}
 
 	if(CENTRALIZED == 1)
