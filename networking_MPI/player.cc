@@ -405,7 +405,7 @@ int main(int argc, char *argv[])
 		test_sim=(Sim *)malloc(5*sizeof(Sim));
 		sim_count=5;
 		test_sim[0]=Sim(2.2,1.5,0.1,10.0,true,40,20,50,NULL,NULL,false);
-		test_sim[1]=Sim(3.8,3.8,1.9,20.0,false,80,10,32,NULL,NULL,false);
+		test_sim[1]=Sim(3.8,2.8,1.9,20.0,false,80,10,32,NULL,NULL,false);
 		test_sim[2]=Sim(5.0,1.2,1.1,15.0,false,22,77,6,NULL,NULL,false);
 		test_sim[3]=Sim(3.56,2.2,0.54,5.3,false,63,44,99,NULL,NULL,false);
 		test_sim[4]=Sim(2.6,2.6,2.34,25.1,false,33,19,12,NULL,NULL,false);
@@ -506,7 +506,7 @@ int main(int argc, char *argv[])
 	}
 
 	fclose(pt);
-	
+
 	/*for(i=0;i<p;i++)
 		printf("%d) %d:%d :: %d:%d\n",my_rank,regions[i][0],regions[i][1],regions[i][2],regions[i][3]);*/
 	
@@ -831,7 +831,8 @@ int main(int argc, char *argv[])
 		double *temp_sim_index;
 		int tcount=0;
 		int rscount=0;
-		int accept_count=0;
+		int temp_sim_count;
+		int *accept_count;
 		int other_count;
 		int *accept_list;
 		int *sim_mask;
@@ -842,6 +843,9 @@ int main(int argc, char *argv[])
 		double oldy = position_y;
 		double *recv_buf;
 		struct bounding_box temp_box;
+		int *sent_count;
+		sent_count=(int *)malloc(p*sizeof(int));
+		accept_count=(int *)malloc(p*sizeof(int));
 		recv_buf=(double *)malloc(1000*sizeof(double));
 		accept_list=(int *)malloc(1000*sizeof(int));
 		temp_sim_index=(double *)malloc(2*sim_count*sizeof(double));
@@ -851,17 +855,17 @@ int main(int argc, char *argv[])
 		for(i=0;i<p;i++)
 			mask[i]=0;
 		
-		for(i=0; i<sim_count;i++)
-			simarray[i]->update();   /***   GET THIS FROM SHANE  ***/
+		//for(i=0; i<sim_count;i++)
+		//	simarray[i]->update();   /***   GET THIS FROM SHANE  ***/
 		
-		position_x = calc_player_pos_x();
-		position_y = calc_player_pos_y();
+		//position_x = calc_player_pos_x();
+		//position_y = calc_player_pos_y();
 		positionx[my_rank]=position_x;
 		positiony[my_rank]=position_y;
-		my_box[0]=bregions[my_rank].x1=bregions[i].x1+position_x-oldx;
-		my_box[1]=bregions[my_rank].y1=bregions[i].y1+position_y-oldy;
-		my_box[2]=bregions[my_rank].x2=bregions[i].x2+position_x-oldx;
-		my_box[3]=bregions[my_rank].y2=bregions[i].y2+position_y-oldy;
+		my_box[0]=bregions[my_rank].x1=bregions[my_rank].x1+position_x-oldx;
+		my_box[1]=bregions[my_rank].y1=bregions[my_rank].y1+position_y-oldy;
+		my_box[2]=bregions[my_rank].x2=bregions[my_rank].x2+position_x-oldx;
+		my_box[3]=bregions[my_rank].y2=bregions[my_rank].y2+position_y-oldy;
 		make_bounding_box(&mybox,my_box);
 		regions[my_rank][0]=bregions[my_rank].x1;
 		regions[my_rank][1]=bregions[my_rank].y1;
@@ -901,7 +905,7 @@ int main(int argc, char *argv[])
 				{
 					if(sim_mask[j]!=-1)
 						continue;
-					if(present(simarray[j]->get_x(),simarray[j]->get_y(),temp_box))
+					if(present(simarray[j]->get_x(),simarray[j]->get_y(),temp_box)==1 || present(simarray[j]->get_x(),simarray[j]->get_y(),temp_box)==2)
 						sim_mask[j]=i;
 				}
 			}
@@ -912,10 +916,11 @@ int main(int argc, char *argv[])
 			if(i==my_rank)
 				continue;
 			tcount=0;
+			temp_sim_index[0]=-1;
 			if(overlap(mybox,bregions[i]) == 0)
 			{
-				temp_sim_index[0]=-1;
 				MPI_Isend(temp_sim_index,1,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&req[i]);
+				sent_count[i]=1;
 				continue;
 			}
 			for(j=0;j<sim_count;j++)
@@ -926,7 +931,10 @@ int main(int argc, char *argv[])
 					temp_sim_index[tcount++]=simarray[j]->get_y();
 				}
 			}
+			if(tcount==0)
+				tcount=1;
 			MPI_Isend(temp_sim_index,tcount,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&req[i]);
+			sent_count[i]=tcount;
 		}
 
 		MPI_Barrier(MPI_COMM_WORLD);
@@ -941,7 +949,7 @@ int main(int argc, char *argv[])
 			temp_box=mybox;
 			MPI_Recv(recv_buf,1000,MPI_DOUBLE,i,tag,MPI_COMM_WORLD,&status[i]);
 			MPI_Get_count(&status[i],MPI_DOUBLE,&count);
-			accept_count=0;
+			accept_count[i]=0;
 			if(!(count==1 && recv_buf[0]==-1))
 			{
 				int position;
@@ -956,14 +964,21 @@ int main(int argc, char *argv[])
 					if(present(mybox.x2,mybox.y2,bregions[i]))
 						position=4;
 					if(not_increases(&temp_box,recv_buf[j],recv_buf[j+1],simarray,sim_count,position))
-						accept_list[accept_count++]=j/2;
+						accept_list[accept_count[i]++]=j/2;
 				}
-				MPI_Isend(accept_list,accept_count,MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
-				if(accept_count==0)
+				if(accept_count[i]==0)
+				{
+					accept_list[0]=-1;
+					MPI_Isend(accept_list,1,MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
 					mask[i]=-1;
+				}
+				else
+					MPI_Isend(accept_list,accept_count[i],MPI_INT,i,tag+50,MPI_COMM_WORLD,&req[i]);
 			}
+			else
+				mask[i]=-1;
 		}
-	
+		printf("%d : Accept count = %d\n",my_rank,accept_count);	
 		MPI_Barrier(MPI_COMM_WORLD);
 	
 		k=sim_count;
@@ -971,10 +986,11 @@ int main(int argc, char *argv[])
 		{
 			if(i==my_rank)
 				continue;
-			if(overlap(mybox,bregions[i]) == 0)
+			if(overlap(mybox,bregions[i]) == 0 || sent_count[i]==1)
 				continue;
 			MPI_Recv(recv_acc,1000,MPI_INT,i,tag+50,MPI_COMM_WORLD,&status[i]);
 			MPI_Get_count(&status[i],MPI_INT,&count);
+			printf("%d got %d from %d\n",my_rank,count,i);
 			tcount=0;
 			other_count=0;
 					
@@ -999,12 +1015,13 @@ int main(int argc, char *argv[])
 			
 			MPI_Type_struct(8,blength,disp,stype,&new_sim_type);
 			MPI_Type_commit(&new_sim_type);
-					
-			for(j=0;j<sim_count;j++)
+			
+			temp_sim_count=sim_count;
+			for(j=0;j<temp_sim_count;j++)
 			{
 				if(sim_mask[j]==i)
 				{
-					if(other_count==count)
+					if(other_count>=count)
 						break;
 					if(recv_acc[other_count++]==tcount/2)
 					{
@@ -1044,7 +1061,7 @@ int main(int argc, char *argv[])
 				continue;
 			if(mask[i]==-1)
 				continue;
-			for(j=0;j<accept_count;j++)
+			for(j=0;j<accept_count[i];j++)
 			{
 				MPI_Address(&mysim_recv[rscount],&add[0]);
 				MPI_Address(&(mysim_recv[rscount].pos_x),&add[1]);
@@ -1072,7 +1089,9 @@ int main(int argc, char *argv[])
 				rscount++;
 			}
 		}	
-	  
+	 
+		MPI_Barrier(MPI_COMM_WORLD);
+		
 		for(i=0;i<rscount;i++)
 		{
 			/*simarray[sim_count]->pos_x=mysim_recv[j].pos_x;
@@ -1094,9 +1113,9 @@ int main(int argc, char *argv[])
 			simarray[sim_count]->colorG=mysim_recv[j].colorG;
 			simarray[sim_count]->colorB=mysim_recv[j].colorB;*/
 			if(mysim_recv[j].it_flag=='1')
-				*simarray[sim_count]=Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
+				simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,true,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
 			else
-				*simarray[sim_count]=Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
+				simarray[sim_count]=new Sim(mysim_recv[j].pos_x,mysim_recv[j].pos_y,mysim_recv[j].head_theta,mysim_recv[j].vel_s,false,mysim_recv[j].colorR,mysim_recv[j].colorG,mysim_recv[j].colorB,NULL,NULL,false);
 			sim_count++;
 		}	
 	
