@@ -641,6 +641,8 @@ void Sim::finalize_update() {
 
   if(draws) {
 
+    cout << "drawing sim" << endl;
+
     if(flash==1)
       flash = 0;
 
